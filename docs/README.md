@@ -50,3 +50,5 @@ Never put private host state, credentials or local environment exports in docume
 - [Gateway connection-only transition](68-gateway-connection-only-transition.md): unverified runbook for moving off the bundled CLIProxy and Infisical profiles with backups, rollback and owner-confirmed retirement.
 
 - [PostgreSQL 18 upgrade and rollback](69-postgresql-18-upgrade.md): final quiescent backups, restore validation and rollback limits for existing installations.
+
+- [Cloud freebies catalog](freebies/README.md): searchable free-tier offerings, OCI first.
