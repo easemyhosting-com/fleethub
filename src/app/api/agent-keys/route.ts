@@ -22,6 +22,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await verifyApiAccess(req, { requireWrite: true });
   if (!auth.authorized) return createUnauthorizedResponse(auth);
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403, headers });
   const body = await readJsonWithLimit<unknown>(req, 4 * 1024);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status, headers });
   const parsed = createAgentKeyInput.safeParse(body.data);
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const auth = await verifyApiAccess(req, { requireWrite: true });
   if (!auth.authorized) return createUnauthorizedResponse(auth);
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403, headers });
   const id = idSchema.safeParse(new URL(req.url).searchParams.get("id"));
   if (!id.success) return NextResponse.json({ error: "A valid key id is required" }, { status: 400, headers });
   try {
