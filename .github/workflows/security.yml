@@ -8,7 +8,8 @@ on:
     - cron: '19 4 * * 1'
 permissions: {}
 concurrency:
-  group: configuration-security-${{ github.ref }}
+  # Keyed by event too: a review or reply must not cancel the pull request run whose required checks it shares.
+  group: configuration-security-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 jobs:
   configuration-security:
@@ -114,9 +115,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ -n "$BASE_SHA" ]; then
-            gitleaks git --redact --no-banner --ignore-gitleaks-allow --log-opts="$BASE_SHA..$HEAD_SHA" .
+            gitleaks git --redact --no-banner --ignore-gitleaks-allow --log-opts="--diff-merges=separate $BASE_SHA..$HEAD_SHA" .
           else
-            gitleaks git --redact --no-banner --ignore-gitleaks-allow .
+            gitleaks git --redact --no-banner --ignore-gitleaks-allow --log-opts="--diff-merges=separate --all" .
           fi
       - run: npm audit --audit-level=high
   owner-review:

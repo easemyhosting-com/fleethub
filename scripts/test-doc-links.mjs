@@ -37,3 +37,18 @@ test('ignores links inside inline code spans', () => {
   assert.deepEqual(check('Write `[sample](missing.md)` to link a page.'), []);
   assert.deepEqual(check('``[a](missing.md)`` and [b](missing.md)'), ['missing link target docs/missing.md']);
 });
+
+test('ignores indented and tilde fences but checks links after them', () => {
+  assert.deepEqual(check('  ~~~md\n[a](missing.md)\n  ~~~\n[b](gone.md)'), ['missing link target docs/gone.md']);
+  assert.deepEqual(check('````\n```\n[a](missing.md)\n````\n'), []);
+});
+
+test('checks reference-link definitions', () => {
+  assert.deepEqual(check('[guide][g]\n\n[g]: missing.md "Guide"'), ['missing link target docs/missing.md']);
+  assert.deepEqual(check('[g]: <ROADMAP.md>'), []);
+});
+
+test('reads destinations with balanced or escaped parentheses', () => {
+  const withParens = new Set(['docs/guide(v2).md']);
+  assert.deepEqual(linkProblems('[g](guide(v2).md) [h](guide\\(v2\\).md)', 'docs/README.md', path => withParens.has(path)), []);
+});
