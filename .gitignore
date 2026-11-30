@@ -42,6 +42,15 @@ test-results/
 *.db
 *.db-*
 *.sqlite*
+*.sqlite3
+*.kubeconfig
+*.token
+token.*
+kubeconfig
+kubeconfig.*
+known_hosts
+id_ed25519*
+*.crt
 *.bak
 *.tmp
 

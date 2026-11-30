@@ -3,8 +3,11 @@ import argparse
 import ipaddress
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import json
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,8 +21,14 @@ def git(*args):
 
 
 def sensitive(path):
-    parts = Path(path).parts
-    return Path(path).suffix in {'.pem', '.key', '.p12', '.pfx'} or Path(path).name in {'id_rsa', 'id_ed25519', '.gitleaksignore'} or any(part.startswith('.env') for part in parts) or path.startswith('security/.local-forbidden') or any(part in {'.ssh', '.aws'} for part in parts)
+    candidate = Path(path)
+    name = candidate.name.lower()
+    suffix = candidate.suffix.lower()
+    parts = candidate.parts
+    token_file = name in {'token', 'tokens', 'access_token', 'refresh_token'} or name.endswith('.token') or re.search(r'(^|[._-])token([._-]|$)', name) is not None
+    local_database = suffix in {'.db', '.sqlite', '.sqlite3'} or '.db-' in name or name.endswith(('.sqlite-wal', '.sqlite-shm'))
+    private_material = suffix in {'.pem', '.key', '.p12', '.pfx', '.cert', '.crt', '.kubeconfig'} or name in {'id_rsa', 'known_hosts', 'kubeconfig', '.gitleaksignore'} or name.startswith('id_ed25519') or name.startswith('kubeconfig.')
+    return private_material or token_file or local_database or any(part.startswith('.env') for part in parts) or path.startswith('security/.local-forbidden') or any(part in {'.ssh', '.aws', '.kube'} for part in parts)
 
 
 def allowed_entries():
@@ -117,8 +126,34 @@ def forbidden_hits(text, path):
     return result
 
 
-def paths_and_text(staged):
-    args = ('diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z') if staged else ('ls-files', '-z')
+def paths_and_text(staged, revision=None):
+    command = ['git']
+    if revision:
+        commits = git('rev-list', *revision.split()).decode().splitlines()
+        blobs = {}
+        for commit in commits:
+            tree = git('ls-tree', '-r', '-z', commit)
+            for record in filter(None, tree.split(b'\0')):
+                metadata, encoded_path = record.split(b'\t', 1)
+                mode, object_type, object_id = metadata.split()
+                relative = encoded_path.decode('utf8')
+                if object_type != b'blob':
+                    continue
+                if sensitive(relative) or mode == b'120000':
+                    yield relative, None
+                    continue
+                key = object_id.decode('ascii')
+                if key not in blobs:
+                    blobs[key] = git('cat-file', 'blob', key)
+                data = blobs[key]
+                if b'\0' in data:
+                    continue
+                try:
+                    yield relative, data.decode('utf8')
+                except UnicodeDecodeError:
+                    continue
+        return
+    args = ('diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z') if staged else ('ls-files', '--cached', '--others', '--exclude-standard', '-z')
     for raw in filter(None, git(*args).split(b'\0')):
         path = raw.decode('utf8')
         if sensitive(path):
@@ -148,11 +183,12 @@ def paths_and_text(staged):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--staged', action='store_true')
+    parser.add_argument('--revision', help='scan every commit selected by git revision arguments')
     parser.add_argument('--suppressions-only', action='store_true')
     args = parser.parse_args()
     hits = []
     try:
-        for path, text in paths_and_text(args.staged):
+        for path, text in paths_and_text(args.staged, args.revision):
             if text is None:
                 hits.append((path, 'sensitive-path-or-symlink', 0))
                 continue
@@ -166,7 +202,35 @@ def main():
         return 2
     for path, rule, line in sorted(set(hits)):
         print(f'{rule}: {path}:{line}')
-    return int(bool(hits))
+    if hits:
+        return 1
+    if not args.staged and not args.suppressions_only and shutil.which('gitleaks'):
+        with tempfile.TemporaryDirectory(prefix='fleethub-hygiene-') as directory:
+            report = Path(directory) / 'gitleaks.json'
+            scan_root = Path(directory) / 'tree'
+            scan_root.mkdir()
+            for path, text in paths_and_text(False):
+                if text is None:
+                    continue
+                target = scan_root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text)
+            command = ['gitleaks', 'dir', '--redact', '--no-banner', '--config', str(ROOT / '.gitleaks.toml'), '--report-format', 'json', '--report-path', str(report), str(scan_root)]
+            result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                findings = json.loads(report.read_text()) if report.exists() else []
+            except (OSError, json.JSONDecodeError):
+                print('Secret scan failed; check the local gitleaks installation.')
+                return 2
+            for finding in findings:
+                relative = str(finding.get('File', 'unknown')).removeprefix(str(scan_root) + '/')
+                print(f"{finding.get('RuleID', 'secret')}: {relative}:{finding.get('StartLine', 0)}")
+            if findings:
+                return 1
+            if result.returncode not in (0, 1):
+                print('Secret scan failed; check the local gitleaks installation.')
+                return 2
+    return 0
 
 
 if __name__ == '__main__':

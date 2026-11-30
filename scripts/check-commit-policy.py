@@ -1,18 +1,20 @@
 """Enforce exact public commit identities and Conventional Commits."""
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import json
+import tempfile
 
-NAME = 'easemyhosting-com'
-EMAIL = '347839428+easemyhosting-com@users.noreply.github.com'
+EMAIL_SUFFIX = '@users.noreply.github.com'
 
 
-def identity(author, committer, author_name=NAME, committer_name=None):
-    expected_committer = 'GitHub' if committer == 'noreply@github.com' else NAME
-    if committer_name is None:
-        committer_name = expected_committer
-    return author == EMAIL and committer in {EMAIL, 'noreply@github.com'} and author_name == NAME and committer_name == expected_committer
+def identity(author, committer, author_name='', committer_name=''):
+    valid_author = author.endswith(EMAIL_SUFFIX)
+    valid_committer = committer.endswith(EMAIL_SUFFIX) or committer == 'noreply@github.com'
+    valid_names = bool(author_name.strip()) and bool(committer_name.strip())
+    return valid_author and valid_committer and valid_names
 
 
 def message(text):
@@ -22,7 +24,7 @@ def message(text):
     for line in text.splitlines():
         if re.match(r'^\s*(Co-authored-by|Signed-off-by)[ \t]*:', line, re.I):
             match = re.fullmatch(r'\s*(?:Co-authored-by|Signed-off-by)[ \t]*:[^<>]*<([^<>]+)>\s*', line, re.I)
-            if not match or match[1] not in allowed:
+            if not match or (not match[1].endswith(EMAIL_SUFFIX) and match[1] not in allowed):
                 return False
     return True
 
@@ -43,6 +45,69 @@ def check_commits(revision, include_messages=False):
     return 0
 
 
+def scan_history(revision):
+    """Scan every commit selected for this push and print locations only."""
+    if not shutil.which('gitleaks'):
+        print('Secret history scan unavailable; install gitleaks before pushing.')
+        return 2
+    revisions = [revision] if isinstance(revision, str) else revision
+    with tempfile.TemporaryDirectory(prefix='fleethub-hygiene-') as directory:
+        report = Path(directory) / 'gitleaks.json'
+        command = [
+            'gitleaks', 'git', '--redact', '--no-banner', '--ignore-gitleaks-allow',
+            '--config', str(Path(__file__).resolve().parent.parent / '.gitleaks.toml'),
+            '--report-format', 'json', '--report-path', str(report),
+            '--log-opts=' + ' '.join(revisions), '.',
+        ]
+        result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            findings = json.loads(report.read_text()) if report.exists() else []
+        except (OSError, json.JSONDecodeError):
+            print('Secret history scan failed; check the local gitleaks installation.')
+            return 2
+        for finding in findings:
+            rule = finding.get('RuleID', 'secret')
+            path = finding.get('File', 'unknown')
+            line = finding.get('StartLine', 0)
+            print(f'{rule}: {path}:{line}')
+        if findings:
+            return 1
+        if result.returncode not in (0, 1):
+            print('Secret history scan failed; check the local gitleaks installation.')
+            return 2
+    return 0
+
+
+def scan_private_identifiers(revision):
+    root = Path(__file__).resolve().parent.parent
+    revisions = [revision] if isinstance(revision, str) else revision
+    command = [
+        'python3', str(root / 'scripts/check-private-identifiers.py'),
+        '--root', str(root), '--revision=' + ' '.join(revisions),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.stdout:
+        print(result.stdout, end='')
+    if result.returncode not in (0, 1):
+        print('Private identifier history scan failed; check the local deny-list format.')
+    return result.returncode
+
+
+def scan_repository_history(revision):
+    root = Path(__file__).resolve().parent.parent
+    revisions = [revision] if isinstance(revision, str) else revision
+    command = [
+        'python3', str(root / 'scripts/check-repository-policy.py'),
+        '--revision=' + ' '.join(revisions),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.stdout:
+        print(result.stdout, end='')
+    if result.returncode not in (0, 1):
+        print('Repository policy history scan failed; check Git state and policy files.')
+    return result.returncode
+
+
 def prepush():
     zero = '0' * 40
     for line in sys.stdin:
@@ -56,7 +121,7 @@ def prepush():
         # A new remote branch is checked only for commits no remote-tracking ref already holds;
         # published history (such as GitHub web merges on main) cannot be changed by the pusher.
         revision = [local_sha, '--not', '--remotes'] if remote_sha == zero else f'{remote_sha}..{local_sha}'
-        if check_commits(revision):
+        if check_commits(revision) or scan_repository_history(revision) or scan_private_identifiers(revision) or scan_history(revision):
             return 1
     return 0
 

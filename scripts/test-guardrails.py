@@ -12,6 +12,8 @@ import unittest
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
+TEST_NAME = 'Synthetic Contributor'
+TEST_EMAIL = '12345+synthetic-contributor@users.noreply.github.com'
 
 
 def module(name, file):
@@ -93,7 +95,7 @@ class Guardrails(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copyfile(ROOT / '.gitleaks.toml', root / '.gitleaks.toml')
-            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': commits.NAME, 'GIT_COMMITTER_NAME': commits.NAME, 'GIT_AUTHOR_EMAIL': commits.EMAIL, 'GIT_COMMITTER_EMAIL': commits.EMAIL}
+            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': TEST_NAME, 'GIT_COMMITTER_NAME': TEST_NAME, 'GIT_AUTHOR_EMAIL': TEST_EMAIL, 'GIT_COMMITTER_EMAIL': TEST_EMAIL}
             run = lambda args: subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
             self.assertEqual(run(['git', 'init', '--quiet']).returncode, 0)
             for path in HISTORICAL_FIXTURE_PATHS:
@@ -107,26 +109,33 @@ class Guardrails(unittest.TestCase):
             self.assertEqual(sorted({(f['RuleID'], f['File']) for f in report}), sorted(('private-key', path) for path in HISTORICAL_FIXTURE_PATHS))
 
     def test_sensitive_paths_fail_before_any_read(self):
-        for path in ['.env.fixture', 'nested/.env.fixture', 'nested/id_rsa', 'nested/example.key', '.gitleaksignore', 'security/.local-forbidden.txt']:
+        for path in ['.env.fixture', 'nested/.env.fixture', 'nested/id_rsa', 'nested/example.key', 'nested/kubeconfig', 'nested/known_hosts', 'nested/access.token', 'nested/access-token.txt', 'nested/local.sqlite3', 'nested/local.db-wal', 'nested/config.kubeconfig', 'nested/.kube/config', '.gitleaksignore', 'security/.local-forbidden.txt']:
             self.assertTrue(policy.sensitive(path))
 
     def test_identity(self):
-        self.assertTrue(commits.identity(commits.EMAIL, commits.EMAIL))
-        self.assertTrue(commits.identity(commits.EMAIL, 'noreply@github.com'))
-        self.assertFalse(commits.identity('synthetic@example.com', commits.EMAIL))
-        self.assertFalse(commits.identity(commits.EMAIL, 'synthetic@example.com'))
-        self.assertFalse(commits.identity(commits.EMAIL, commits.EMAIL, 'Synthetic Personal Name', commits.NAME))
-        self.assertFalse(commits.identity(commits.EMAIL, 'noreply@github.com', commits.NAME, 'Synthetic Personal Name'))
+        self.assertTrue(commits.identity(TEST_EMAIL, TEST_EMAIL, TEST_NAME, TEST_NAME))
+        self.assertTrue(commits.identity(TEST_EMAIL, 'noreply@github.com', TEST_NAME, 'GitHub'))
+        self.assertFalse(commits.identity('synthetic@example.com', TEST_EMAIL, TEST_NAME, TEST_NAME))
+        self.assertFalse(commits.identity(TEST_EMAIL, 'synthetic@example.com', TEST_NAME, TEST_NAME))
+        self.assertFalse(commits.identity(TEST_EMAIL, TEST_EMAIL, '', TEST_NAME))
+
+    def test_history_scan_fails_closed_without_gitleaks(self):
+        original = commits.shutil.which
+        commits.shutil.which = lambda name: None
+        try:
+            self.assertEqual(commits.scan_history('HEAD'), 2)
+        finally:
+            commits.shutil.which = original
 
     def test_commit_messages(self):
         self.assertTrue(commits.message('fix(auth): reject invalid input'))
         self.assertFalse(commits.message('misc changes'))
-        self.assertTrue(commits.message('test: add fixture\n\nCo-authored-by: Example <' + commits.EMAIL + '>'))
+        self.assertTrue(commits.message('test: add fixture\n\nCo-authored-by: Example <' + TEST_EMAIL + '>'))
         self.assertFalse(commits.message('test: add fixture\n\nSigned-off-by: Example <synthetic@example.com>'))
         for key in ['Signed-off-by', 'Co-authored-by']:
             for gap in [' ', '\t', ' \t ']:
                 self.assertFalse(commits.message(f'test: add fixture\n\n{key}{gap}: Example <synthetic@example.com>'))
-            self.assertTrue(commits.message(f'test: add fixture\n\n{key} : Example <' + commits.EMAIL + '>'))
+            self.assertTrue(commits.message(f'test: add fixture\n\n{key} : Example <' + TEST_EMAIL + '>'))
 
     def test_actual_hooks_on_synthetic_repository(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -134,7 +143,7 @@ class Guardrails(unittest.TestCase):
             for folder in ['scripts', 'security', '.githooks']:
                 shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns('.local-forbidden*', '__pycache__'))
             shutil.copyfile(ROOT / '.gitleaks.toml', root / '.gitleaks.toml')
-            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': commits.NAME, 'GIT_COMMITTER_NAME': commits.NAME, 'GIT_AUTHOR_EMAIL': commits.EMAIL, 'GIT_COMMITTER_EMAIL': commits.EMAIL}
+            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': TEST_NAME, 'GIT_COMMITTER_NAME': TEST_NAME, 'GIT_AUTHOR_EMAIL': TEST_EMAIL, 'GIT_COMMITTER_EMAIL': TEST_EMAIL}
             def run(args, **kwargs):
                 return subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, **kwargs)
             self.assertEqual(run(['git', 'init', '--quiet']).returncode, 0)
@@ -183,6 +192,60 @@ class Guardrails(unittest.TestCase):
             unpublished = subprocess.run(['git', 'commit-tree', tree, '-p', child.stdout.strip(), '-m', 'test: synthetic unpublished rejection'], cwd=root, env=wrong_env, capture_output=True, text=True)
             self.assertEqual(unpublished.returncode, 0)
             self.assertNotEqual(run(['bash', '.githooks/pre-push'], input=new_branch(unpublished.stdout.strip())).returncode, 0)
+
+            # A secret removed later in the same push must still fail the range scan.
+            secret_blob = run(['git', 'hash-object', '-w', '--stdin'], input=synthetic_key()).stdout.strip()
+            self.assertTrue(secret_blob)
+            self.assertEqual(run(['git', 'read-tree', child.stdout.strip() + '^{tree}']).returncode, 0)
+            self.assertEqual(run(['git', 'update-index', '--add', '--cacheinfo', '100644,' + secret_blob + ',temporary-secret.txt']).returncode, 0)
+            secret_tree = run(['git', 'write-tree']).stdout.strip()
+            secret_commit = subprocess.run(['git', 'commit-tree', secret_tree, '-p', child.stdout.strip(), '-m', 'test: synthetic secret introduction'], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(secret_commit.returncode, 0)
+            safe_tree = run(['git', 'rev-parse', child.stdout.strip() + '^{tree}']).stdout.strip()
+            reverted = subprocess.run(['git', 'commit-tree', safe_tree, '-p', secret_commit.stdout.strip(), '-m', 'revert: remove synthetic secret'], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(reverted.returncode, 0)
+            reverted_sha = reverted.stdout.strip()
+            secret_push = f'refs/heads/feature {reverted_sha} refs/heads/feature ' + '0' * 40 + '\n'
+            secret_result = run(['bash', '.githooks/pre-push'], input=secret_push)
+            self.assertNotEqual(secret_result.returncode, 0, secret_result.stdout + secret_result.stderr)
+            self.assertIn('temporary-secret.txt', secret_result.stdout)
+
+            # Local private identifiers committed and removed in one push are also checked.
+            (root / 'security').mkdir(exist_ok=True)
+            (root / 'security/.local-forbidden.txt').write_text('literal\tSyntheticPrivateOwner\n')
+            owner_blob = run(['git', 'hash-object', '-w', '--stdin'], input='SyntheticPrivateOwner\n').stdout.strip()
+            self.assertEqual(run(['git', 'read-tree', child.stdout.strip() + '^{tree}']).returncode, 0)
+            self.assertEqual(run(['git', 'update-index', '--add', '--cacheinfo', '100644,' + owner_blob + ',temporary-owner.txt']).returncode, 0)
+            owner_tree = run(['git', 'write-tree']).stdout.strip()
+            owner_commit = subprocess.run(['git', 'commit-tree', owner_tree, '-p', child.stdout.strip(), '-m', 'test: synthetic identifier introduction'], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(owner_commit.returncode, 0)
+            owner_revert = subprocess.run(['git', 'commit-tree', safe_tree, '-p', owner_commit.stdout.strip(), '-m', 'revert: remove synthetic identifier'], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(owner_revert.returncode, 0)
+            owner_push = f'refs/heads/feature {owner_revert.stdout.strip()} refs/heads/feature ' + '0' * 40 + '\n'
+            owner_revision = owner_revert.stdout.strip() + ' --not --remotes'
+            owner_scan = run(['python3', 'scripts/check-private-identifiers.py', '--root', str(root), '--revision=' + owner_revision])
+            self.assertEqual(owner_scan.returncode, 1, owner_scan.stdout + owner_scan.stderr)
+            self.assertIn('ID-1', owner_scan.stdout)
+            self.assertNotIn('SyntheticPrivateOwner', owner_scan.stdout + owner_scan.stderr)
+            owner_result = run(['bash', '.githooks/pre-push'], input=owner_push)
+            self.assertEqual(owner_result.returncode, 1, f'hook exit {owner_result.returncode}')
+            self.assertNotEqual(owner_result.returncode, 0)
+            self.assertNotIn('SyntheticPrivateOwner', owner_result.stdout + owner_result.stderr)
+
+            # A forbidden path added and removed in the range is still rejected.
+            config_blob = run(['git', 'hash-object', '-w', '--stdin'], input='synthetic config\n').stdout.strip()
+            self.assertEqual(run(['git', 'read-tree', child.stdout.strip() + '^{tree}']).returncode, 0)
+            self.assertEqual(run(['git', 'update-index', '--add', '--cacheinfo', '100644,' + config_blob + ',temporary/kubeconfig']).returncode, 0)
+            config_tree = run(['git', 'write-tree']).stdout.strip()
+            config_commit = subprocess.run(['git', 'commit-tree', config_tree, '-p', child.stdout.strip(), '-m', 'test: synthetic forbidden path'], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(config_commit.returncode, 0)
+            config_revert = subprocess.run(['git', 'commit-tree', safe_tree, '-p', config_commit.stdout.strip(), '-m', 'revert: remove synthetic path'], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(config_revert.returncode, 0)
+            config_push = f'refs/heads/feature {config_revert.stdout.strip()} refs/heads/feature ' + '0' * 40 + '\n'
+            config_result = run(['bash', '.githooks/pre-push'], input=config_push)
+            self.assertNotEqual(config_result.returncode, 0)
+            self.assertIn('sensitive-path-or-symlink', config_result.stdout)
+            self.assertIn('temporary/kubeconfig', config_result.stdout)
 
 
 if __name__ == '__main__':
