@@ -1,0 +1,40 @@
+// Fails when a repository Markdown file links to a missing local file or contains a malformed link target.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
+
+const args = process.argv.slice(2);
+const staged = args.includes('--staged');
+const listed = staged
+  ? execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { encoding: 'utf8' })
+  : execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' });
+const files = listed.split('\0').filter(file => file.endsWith('.md'));
+const read = file => staged ? execFileSync('git', ['show', `:${file}`], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
+
+export function linkProblems(text, file, exists = existsSync) {
+  const problems = [];
+  const body = text.replace(/^(```|~~~)[\s\S]*?^\1/gm, block => block.replace(/[^\n]/g, ' '));
+  const pattern = /\[[^\]\n]*\]\(([^)\n]*)\)/g;
+  for (const [index, line] of body.split('\n').entries()) {
+    for (const match of line.matchAll(pattern)) {
+      const target = match[1].trim().replace(/\s+"[^"]*"$/, '');
+      if (!target) { problems.push([file, index + 1, 'empty link target']); continue; }
+      if (/\s/.test(target)) { problems.push([file, index + 1, 'link target contains whitespace']); continue; }
+      if (/^(https?:|mailto:|#)/i.test(target)) continue;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+      const path = decodeURIComponent(target.split('#')[0].split('?')[0]);
+      if (path.startsWith('/')) { problems.push([file, index + 1, 'absolute local link']); continue; }
+      const resolved = normalize(join(dirname(file), path));
+      if (resolved.startsWith('..')) { problems.push([file, index + 1, 'link leaves the repository']); continue; }
+      if (!exists(resolved)) problems.push([file, index + 1, `missing link target ${resolved}`]);
+    }
+  }
+  return problems;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const problems = files.flatMap(file => linkProblems(read(file), file));
+  for (const [file, line, reason] of problems) console.error(`doc-link: ${file}:${line}: ${reason}`);
+  if (problems.length) process.exit(1);
+  console.log(`Documentation links checked (${files.length} files).`);
+}
