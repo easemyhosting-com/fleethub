@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { queryClient } from "../src/lib/db/client";
 import { bootstrapDatabase } from "../src/lib/db/bootstrap";
-import { consumeSharedLimit } from "../src/lib/auth/rate-limit";
+import { consumeSharedLimit, createLimiterSchema, resetLimiterSchemaForTests } from "../src/lib/auth/rate-limit";
 
 describe.skipIf(process.env.AUTH_DATABASE_INTEGRATION !== "true")("shared PostgreSQL rate limiter", () => {
   beforeAll(async () => {
@@ -37,6 +37,26 @@ describe.skipIf(process.env.AUTH_DATABASE_INTEGRATION !== "true")("shared Postgr
       const windows = await queryClient`SELECT count FROM rate_limit_windows WHERE key = ${key}`;
       expect(results.filter(result => result.allowed).length).toBe(windows.reduce((sum, row) => sum + Math.min(Number(row.count), 20), 0));
     } finally { await replica.end(); }
+  });
+
+  it("creates a missing table on the first call, even when many connections race to create it", async () => {
+    await queryClient`DROP TABLE rate_limit_windows`;
+    resetLimiterSchemaForTests();
+    await Promise.all(Array.from({ length: 10 }, () => createLimiterSchema()));
+    await queryClient`DROP TABLE rate_limit_windows`;
+    resetLimiterSchemaForTests();
+    const results = await Promise.all(Array.from({ length: 10 }, (_, index) => consumeSharedLimit(`itest-cold:${Date.now()}:${index}`, 20)));
+    expect(results.every(result => result.allowed)).toBe(true);
+    const [table] = await queryClient`SELECT relpersistence FROM pg_class WHERE relname = 'rate_limit_windows'`;
+    expect(table.relpersistence).toBe("u");
+  });
+
+  it("recreates the table when it is dropped under a running process", async () => {
+    const key = `itest-drop:${Date.now()}`;
+    await consumeSharedLimit(key, 20);
+    await queryClient`DROP TABLE rate_limit_windows`;
+    await expect(consumeSharedLimit(key, 20)).rejects.toMatchObject({ code: "42P01" });
+    expect(await consumeSharedLimit(key, 20)).toEqual({ allowed: true });
   });
 
   it("starts a fresh window once the previous minute has passed", async () => {
