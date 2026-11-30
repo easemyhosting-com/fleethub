@@ -32,3 +32,8 @@ test('accepts links to tracked directories with a trailing slash', () => {
   const indexed = new Set(['docs/verification', 'docs/verification/run.md']);
   assert.deepEqual(linkProblems('[v](verification/)', 'docs/README.md', path => indexed.has(path)), []);
 });
+
+test('ignores links inside inline code spans', () => {
+  assert.deepEqual(check('Write `[sample](missing.md)` to link a page.'), []);
+  assert.deepEqual(check('``[a](missing.md)`` and [b](missing.md)'), ['missing link target docs/missing.md']);
+});

@@ -68,7 +68,7 @@ The [operating model](docs/25-safe-orchestration-operating-model.md) defines gui
 
 Use a clean checkout from public `main`. Keep PII, private project identifiers, credentials, and SSH key material out of code, docs, fixtures, and Git history. Require `pre-commit` and `commit-msg` on every commit and `pre-push` on every push. Run `npm run check:hygiene`, `npm run typecheck`, `npm test`, and `scripts/check-forbidden.sh` before committing. Run `npm run build` before shipping. See [security guardrails](docs/security-guardrails.md) and the [repository workflow](docs/63-repository-and-release-workflow.md).
 
-Use the [roadmap](docs/ROADMAP.md) for the next delivery item and the [resource advisor boundaries](docs/64-resource-advisor-and-integration-boundaries.md) for product scope. Keep private work notes and verification evidence outside the checkout.
+Use the [roadmap](docs/ROADMAP.md) for the next delivery item and the [resource advisor boundaries](docs/64-resource-advisor-and-integration-boundaries.md) for product scope. Commit dated public verification records under `docs/verification/`; keep private work notes and private evidence outside the checkout.
 
 ## Maintenance
 

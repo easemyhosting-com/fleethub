@@ -147,6 +147,18 @@ class Guardrails(unittest.TestCase):
         finally:
             policy.shutil.which, sys.argv = original_which, original_argv
 
+    def test_history_scan_rejects_exit_one_with_an_empty_report(self):
+        original_which, original_run = commits.shutil.which, commits.subprocess.run
+        def partial(command, **kwargs):
+            Path(command[command.index('--report-path') + 1]).write_text('[]')
+            return subprocess.CompletedProcess(command, 1)
+        commits.shutil.which = lambda name: '/usr/bin/gitleaks'
+        commits.subprocess.run = partial
+        try:
+            self.assertEqual(commits.scan_history('HEAD'), 2)
+        finally:
+            commits.shutil.which, commits.subprocess.run = original_which, original_run
+
     def test_commit_messages(self):
         self.assertTrue(commits.message('fix(auth): reject invalid input'))
         self.assertFalse(commits.message('misc changes'))

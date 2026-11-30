@@ -5,8 +5,9 @@ import { dirname, join, normalize } from 'node:path';
 
 const args = process.argv.slice(2);
 const staged = args.includes('--staged');
+// Staged mode checks every indexed document, so deleting or renaming a link target is caught too.
 const listed = staged
-  ? execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { encoding: 'utf8' })
+  ? execFileSync('git', ['ls-files', '--cached', '-z'], { encoding: 'utf8' })
   : execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' });
 const files = listed.split('\0').filter(file => file.endsWith('.md'));
 const read = file => staged ? execFileSync('git', ['show', `:${file}`], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
@@ -20,7 +21,9 @@ const indexed = () => {
 
 export function linkProblems(text, file, exists = existsSync) {
   const problems = [];
-  const body = text.replace(/^(```|~~~)[\s\S]*?^\1/gm, block => block.replace(/[^\n]/g, ' '));
+  const blank = code => code.replace(/[^\n]/g, ' ');
+  // Fenced blocks and inline code spans are code, not links; blank them while keeping line numbers.
+  const body = text.replace(/^(```|~~~)[\s\S]*?^\1/gm, blank).replace(/(`+)[^`\n][\s\S]*?\1/g, blank);
   const pattern = /\[[^\]\n]*\]\(([^)\n]*)\)/g;
   for (const [index, line] of body.split('\n').entries()) {
     for (const match of line.matchAll(pattern)) {

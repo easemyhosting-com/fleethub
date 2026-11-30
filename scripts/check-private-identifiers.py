@@ -78,7 +78,8 @@ def scan(root, seeds, staged=False, revision=None):
             for record in filter(None, tree.split(b"\0")):
                 metadata, relative_raw = record.split(b"\t", 1)
                 mode, object_type, object_id = metadata.split()
-                if object_type == b"blob":
+                # Historical symlinks are skipped by their tree mode; a working-tree link must not hide a blob.
+                if object_type == b"blob" and mode != b"120000":
                     paths.append((commit, relative_raw.decode("utf8"), object_id.decode("ascii")))
     else:
         selection = ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"] if staged else ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]
@@ -96,7 +97,7 @@ def scan(root, seeds, staged=False, revision=None):
         # Private sources are never scanned or disclosed, even if added by mistake.
         if path.name.startswith(".env") or relative.startswith("security/.local-forbidden") or relative == "security/allowed-identifiers.txt":
             continue
-        if not staged and path.is_symlink():
+        if not staged and not revision and path.is_symlink():
             continue
         try:
             if staged:

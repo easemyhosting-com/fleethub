@@ -77,7 +77,8 @@ def scan_history(revision):
             print(f'{rule}: {path}:{line}')
         if findings:
             return 1
-        if result.returncode not in (0, 1):
+        # Exit 1 means leaks were found; with an empty report it can only be a failed or partial scan.
+        if result.returncode != 0:
             print('Secret history scan failed; check the local gitleaks installation.')
             return 2
     return 0

@@ -11,6 +11,5 @@ while IFS= read -r -d '' file; do
       ;;
   esac
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
-if git diff --cached --name-only --diff-filter=ACMR | grep -q '\.md$'; then
-  node "$root/scripts/check-doc-links.mjs" --staged
-fi
+# Every indexed document is checked: deleting or renaming a link target can break an unchanged page.
+node "$root/scripts/check-doc-links.mjs" --staged
