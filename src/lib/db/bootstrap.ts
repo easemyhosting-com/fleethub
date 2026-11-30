@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { errorSummary } from "@/lib/log/safe-error";
 import { queryClient } from "./client";
+import { createLimiterSchema } from "@/lib/auth/rate-limit";
 
 export async function bootstrapDatabase() {
   try {
@@ -202,15 +203,7 @@ export async function bootstrapDatabase() {
         ciphertext BYTEA NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )`;
-    // Shared request limiter. Unlogged: counters are worthless after a crash and should not add write-ahead log traffic.
-    await queryClient`
-      CREATE UNLOGGED TABLE IF NOT EXISTS rate_limit_windows (
-        key TEXT NOT NULL,
-        window_start TIMESTAMPTZ NOT NULL,
-        count INTEGER NOT NULL,
-        PRIMARY KEY (key, window_start)
-      )`;
-    await queryClient`CREATE INDEX IF NOT EXISTS rate_limit_windows_start ON rate_limit_windows (window_start)`;
+    await createLimiterSchema();
     await queryClient`
       CREATE TABLE IF NOT EXISTS credential_rotation (
         account_id TEXT PRIMARY KEY REFERENCES provider_accounts(id) ON DELETE CASCADE,

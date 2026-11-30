@@ -1,17 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "../src/proxy";
-import { consumeSharedLimit } from "../src/lib/auth/rate-limit";
+import { consumeSharedLimit, resetLimiterSchemaForTests } from "../src/lib/auth/rate-limit";
 import { checkRateLimit, verifyApiAccess } from "../src/lib/auth/guard";
 import { discoverConfiguredAccounts } from "../src/lib/providers/cloudflare";
 import { pluginRegistry } from "../src/lib/plugins/registry";
 import "../src/lib/plugins/defaults";
 import { dispatchWorkload, STANDARD_DISPATCH_TARGETS } from "../src/lib/distribution/dispatcher";
 
-const db = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("@/lib/db/client", () => ({ queryClient: (strings: TemplateStringsArray, ...values: unknown[]) => db.query(strings.join("?"), ...values) }));
+const db = vi.hoisted(() => ({ query: vi.fn(), schema: vi.fn() }));
+vi.mock("@/lib/db/client", () => ({
+  queryClient: Object.assign((strings: TemplateStringsArray, ...values: unknown[]) => db.query(strings.join("?"), ...values), {
+    begin: async (work: (sql: (strings: TemplateStringsArray, ...values: unknown[]) => unknown) => unknown) =>
+      work((strings, ...values) => db.schema(strings.join("?"), ...values)),
+  }),
+}));
 
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); db.query.mockReset(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); db.query.mockReset(); db.schema.mockReset(); resetLimiterSchemaForTests(); });
 
 describe("security regressions", () => {
   it("allows production read-only keys through the proxy, but forbids writes", async () => {
@@ -50,6 +55,40 @@ describe("security regressions", () => {
     expect(db.query).toHaveBeenCalledTimes(2);
     expect(db.query.mock.calls[0][0]).toContain("ON CONFLICT (key, window_start) DO UPDATE SET count = rate_limit_windows.count + 1");
     expect(db.query.mock.calls[0][0]).toContain("clock_timestamp()");
+  });
+
+  it("creates the limiter table once under an advisory lock before the first upsert", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    db.query.mockResolvedValue([{ count: 1 }]);
+    await Promise.all([consumeSharedLimit("a", 20), consumeSharedLimit("b", 20)]);
+    await consumeSharedLimit("c", 20);
+    const statements = db.schema.mock.calls.map(call => String(call[0]));
+    expect(statements).toHaveLength(3);
+    expect(statements[0]).toContain("pg_advisory_xact_lock");
+    expect(statements[1]).toContain("CREATE UNLOGGED TABLE IF NOT EXISTS rate_limit_windows");
+    expect(statements[2]).toContain("CREATE INDEX IF NOT EXISTS rate_limit_windows_start");
+    expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
+  it("denies while the limiter schema cannot be created and retries on the next request", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    db.schema.mockRejectedValueOnce(new Error("down"));
+    await expect(consumeSharedLimit("client", 20)).rejects.toThrow("down");
+    expect(db.query).not.toHaveBeenCalled();
+    db.query.mockResolvedValueOnce([{ count: 1 }]);
+    expect(await consumeSharedLimit("client", 20)).toEqual({ allowed: true });
+    expect(db.schema).toHaveBeenCalledTimes(4);
+  });
+
+  it("recreates the limiter table after it is dropped underneath a running process", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    db.query.mockResolvedValueOnce([{ count: 1 }]);
+    await consumeSharedLimit("client", 20);
+    db.query.mockRejectedValueOnce(Object.assign(new Error("missing"), { code: "42P01" }));
+    await expect(consumeSharedLimit("client", 20)).rejects.toThrow("missing");
+    db.query.mockResolvedValueOnce([{ count: 1 }]);
+    expect(await consumeSharedLimit("client", 20)).toEqual({ allowed: true });
+    expect(db.schema).toHaveBeenCalledTimes(6);
   });
 
   it("protects an unknown DNS account disguised as a worker", () => {

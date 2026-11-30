@@ -30,7 +30,7 @@ Order approved by the owner on 2026-11-08 ([plan revisions](60-reuse-first-onboa
   - Optional **Connector secret path** in setup. Blank keeps connectors beside accounts. Verification round-trips a probe in each folder.
   - Tests: earlier-folder reads (unit and PostgreSQL inventory collection), other allowlisted origin refused, project/environment/path-syntax refusals, connector folder writes and two-folder verification.
 - [x] **R3 PostgreSQL shared limiter.**
-  - `rate_limit_windows` is an unlogged table with one atomic upsert per request on database-clock minute windows, plus occasional cleanup. Database errors deny; cleanup errors do not.
+  - `rate_limit_windows` is an unlogged table with one atomic upsert per request on database-clock minute windows, plus occasional cleanup. Database errors deny; cleanup errors do not. The web process creates the table itself before its first limiter call, under a PostgreSQL advisory lock, so first-operator setup in non-local mode no longer waits for the worker. A failed creation denies the request and is retried on the next one.
   - The project-hook limiter uses it in production. Trusted-header client IPs are HMAC-hashed before use as keys. Redis variables are removed from Compose, README and the docs.
   - Tests: unit fail-closed (503) and limit checks, plus a PostgreSQL test with 60 concurrent requests across two connection pools, no over-admission, unlogged storage and window rollover.
 - [x] **R4 Owner migration to existing services.** Do this only after R2.
