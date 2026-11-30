@@ -49,13 +49,10 @@ See [scope and guardrails](01-scope-and-guardrails.md),
   agent access and revocation over HTTP and MCP, project needs, storage
   comparison, restart, and backup/restore. Record the exact revision and run
   the repository checks with the Node version pinned in `.nvmrc`.
-- Finish repository privacy hardening. The `pre-push` hook now scans every
-  unpublished commit for secrets, sensitive paths and private identifiers, so a
-  later deletion cannot hide an earlier addition, and it fails closed when
-  gitleaks is missing. Remaining: run the same range checks in pull request CI,
-  have the repository owner make the history `policy` job required on `main`
-  and confirm remote push protection, and settle how to handle commits on
-  `main` that were published before the noreply identity rule.
+- Repository privacy hardening is in review. Local hooks scan every
+  unpublished commit; `main` requires the policy and security checks, accepts
+  rebase merges only, and checks the identity of each commit that lands.
+  Published commits with personal addresses are accepted as history.
 - Close the open items from the external threat model. Operator checks on the
   remaining guard-only mutations and an explicit Google email-conflict error
   are in review. Still open: unauthenticated callers share one login

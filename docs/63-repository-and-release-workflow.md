@@ -56,11 +56,21 @@ and `pre-push` active. Follow the [security guardrails](security-guardrails.md)
 before committing or pushing. Keep PII, private project identifiers, secrets,
 and SSH key material out of Git history.
 
-The required status checks observed on public `main` were `quality`,
-`dependencies`, `codeql`, `container`, `secrets`, `inventory`, and `CodeRabbit`.
-The Configuration security workflow also runs the `policy` job, which scans PR
-commit history for secrets. Making `policy` required and verifying remote push
-protection are open owner tasks. Verify current protections before merging.
+As of 2026-12-01, `main` requires these status checks: `quality`,
+`dependencies`, `codeql`, `container`, `secrets`, `inventory`, `CodeRabbit`,
+`policy`, `configuration-security`, `static-analysis`, `dependency-review` and
+`owner-review`. Secret scanning and push protection are enabled. Verify current
+protections before merging.
+
+Merge pull requests with **Rebase and merge**; squash and merge commits are
+disabled. A squash merge records the merging account's own commit email as
+the author, which bypasses the pull request identity check. The `policy` job
+also checks every commit pushed to `main` and fails if one has an identity
+outside the policy.
+
+Commits published up to 2026-11-29 include a personal address in their
+author or committer fields. The owner accepted them as published history.
+Rewriting `main` would need a force-push, so it is not planned.
 
 Read CodeRabbit's actual latest review and summary at the exact head. A skipped,
 rate-limited or merely green check does not establish that code was reviewed.

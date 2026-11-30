@@ -94,6 +94,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/check-commit-policy.py --pr-range "$BASE_SHA..$HEAD_SHA"
+      - name: Verify the identities of commits that just landed on main
+        # Catches anything that bypassed pull request checks, such as a web merge that used a personal email.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.after }}
+        run: python3 scripts/check-commit-policy.py --range "$BEFORE_SHA..$AFTER_SHA"
       - name: Reject added suppression directives independently
         run: python3 scripts/check-repository-policy.py --suppressions-only
       - name: Scan PR commit history or all history on push and schedule
