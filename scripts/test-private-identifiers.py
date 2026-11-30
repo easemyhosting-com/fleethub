@@ -76,6 +76,7 @@ class PrivateIdentifierTests(unittest.TestCase):
         (self.root / "security").mkdir()
         for policy_file in ["forbidden-patterns.txt", "suppression-patterns.txt", "allowed-email-domains.txt", "allowed-identifiers.txt"]:
             shutil.copyfile(MODULE.parent.parent / "security" / policy_file, self.root / "security" / policy_file)
+        shutil.copyfile(MODULE.parent.parent / ".gitleaks.toml", self.root / ".gitleaks.toml")
         (self.root / ".gitignore").write_text("security/.local-forbidden*\n")
         environment = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(self.root / "empty-home")}
         command = ["bash", str(MODULE.with_name("check-forbidden.sh"))]

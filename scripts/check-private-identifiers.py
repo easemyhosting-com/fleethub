@@ -85,7 +85,13 @@ def scan(root, seeds, staged=False, revision=None):
         paths = [(None, value.decode("utf8"), None) for value in subprocess.check_output(command + selection).split(b"\0") if value]
     hits = set()
     blob_text = {}
+    seen = set()
     for commit, relative, object_id in paths:
+        # An unchanged file appears in every commit of a range; scan each path and blob pair once.
+        if object_id is not None:
+            if (relative, object_id) in seen:
+                continue
+            seen.add((relative, object_id))
         path = root / relative
         # Private sources are never scanned or disclosed, even if added by mistake.
         if path.name.startswith(".env") or relative.startswith("security/.local-forbidden") or relative == "security/allowed-identifiers.txt":
@@ -123,9 +129,10 @@ def main():
     parser.add_argument("--revision", help="scan every commit selected by git revision arguments")
     args = parser.parse_args()
     seed = args.root / "security/.local-forbidden.txt"
-    supplement = Path.home() / ".config/fleethub/hygiene-patterns.txt"
+    # The legacy location stays supported so existing local rules keep loading.
+    supplements = [Path.home() / ".config/fleethub/hygiene-patterns.txt", Path.home() / "fleethub-audit-private/seed/supplement.txt"]
     try:
-        hits = scan(args.root, [seed, supplement], staged=args.staged, revision=args.revision)
+        hits = scan(args.root, [seed, *supplements], staged=args.staged, revision=args.revision)
     except (OSError, ValueError, subprocess.SubprocessError):
         print("Private identifier check unavailable; check local seed permissions and format")
         return 2

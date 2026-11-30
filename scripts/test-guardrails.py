@@ -12,8 +12,6 @@ import unittest
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
-TEST_NAME = 'Synthetic Contributor'
-TEST_EMAIL = '12345+synthetic-contributor@users.noreply.github.com'
 
 
 def module(name, file):
@@ -95,7 +93,7 @@ class Guardrails(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copyfile(ROOT / '.gitleaks.toml', root / '.gitleaks.toml')
-            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': TEST_NAME, 'GIT_COMMITTER_NAME': TEST_NAME, 'GIT_AUTHOR_EMAIL': TEST_EMAIL, 'GIT_COMMITTER_EMAIL': TEST_EMAIL}
+            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': commits.NAME, 'GIT_COMMITTER_NAME': commits.NAME, 'GIT_AUTHOR_EMAIL': commits.EMAIL, 'GIT_COMMITTER_EMAIL': commits.EMAIL}
             run = lambda args: subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
             self.assertEqual(run(['git', 'init', '--quiet']).returncode, 0)
             for path in HISTORICAL_FIXTURE_PATHS:
@@ -113,11 +111,15 @@ class Guardrails(unittest.TestCase):
             self.assertTrue(policy.sensitive(path))
 
     def test_identity(self):
-        self.assertTrue(commits.identity(TEST_EMAIL, TEST_EMAIL, TEST_NAME, TEST_NAME))
-        self.assertTrue(commits.identity(TEST_EMAIL, 'noreply@github.com', TEST_NAME, 'GitHub'))
-        self.assertFalse(commits.identity('synthetic@example.com', TEST_EMAIL, TEST_NAME, TEST_NAME))
-        self.assertFalse(commits.identity(TEST_EMAIL, 'synthetic@example.com', TEST_NAME, TEST_NAME))
-        self.assertFalse(commits.identity(TEST_EMAIL, TEST_EMAIL, '', TEST_NAME))
+        self.assertTrue(commits.identity(commits.EMAIL, commits.EMAIL))
+        self.assertTrue(commits.identity(commits.EMAIL, 'noreply@github.com'))
+        self.assertTrue(commits.identity('49699333+dependabot[bot]@users.noreply.github.com', 'noreply@github.com', 'dependabot[bot]', 'GitHub'))
+        self.assertFalse(commits.identity('synthetic@example.com', commits.EMAIL))
+        self.assertFalse(commits.identity(commits.EMAIL, 'synthetic@example.com'))
+        self.assertFalse(commits.identity(commits.EMAIL, commits.EMAIL, 'Synthetic Personal Name', commits.NAME))
+        self.assertFalse(commits.identity(commits.EMAIL, 'noreply@github.com', commits.NAME, 'Synthetic Personal Name'))
+        # Any other noreply address is someone else's identity and must not be accepted.
+        self.assertFalse(commits.identity('12345+someone-else@users.noreply.github.com', 'noreply@github.com', 'someone-else', 'GitHub'))
 
     def test_history_scan_fails_closed_without_gitleaks(self):
         original = commits.shutil.which
@@ -127,15 +129,25 @@ class Guardrails(unittest.TestCase):
         finally:
             commits.shutil.which = original
 
+    def test_history_scan_fails_closed_when_gitleaks_writes_no_report(self):
+        original_which, original_run = commits.shutil.which, commits.subprocess.run
+        commits.shutil.which = lambda name: '/usr/bin/gitleaks'
+        commits.subprocess.run = lambda *args, **kwargs: subprocess.CompletedProcess(args, 1)
+        try:
+            self.assertEqual(commits.scan_history('HEAD'), 2)
+        finally:
+            commits.shutil.which, commits.subprocess.run = original_which, original_run
+
     def test_commit_messages(self):
         self.assertTrue(commits.message('fix(auth): reject invalid input'))
         self.assertFalse(commits.message('misc changes'))
-        self.assertTrue(commits.message('test: add fixture\n\nCo-authored-by: Example <' + TEST_EMAIL + '>'))
+        self.assertTrue(commits.message('test: add fixture\n\nCo-authored-by: Example <' + commits.EMAIL + '>'))
         self.assertFalse(commits.message('test: add fixture\n\nSigned-off-by: Example <synthetic@example.com>'))
+        self.assertFalse(commits.message('test: add fixture\n\nCo-authored-by: Someone <12345+someone-else@users.noreply.github.com>'))
         for key in ['Signed-off-by', 'Co-authored-by']:
             for gap in [' ', '\t', ' \t ']:
                 self.assertFalse(commits.message(f'test: add fixture\n\n{key}{gap}: Example <synthetic@example.com>'))
-            self.assertTrue(commits.message(f'test: add fixture\n\n{key} : Example <' + TEST_EMAIL + '>'))
+            self.assertTrue(commits.message(f'test: add fixture\n\n{key} : Example <' + commits.EMAIL + '>'))
 
     def test_actual_hooks_on_synthetic_repository(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -143,7 +155,7 @@ class Guardrails(unittest.TestCase):
             for folder in ['scripts', 'security', '.githooks']:
                 shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns('.local-forbidden*', '__pycache__'))
             shutil.copyfile(ROOT / '.gitleaks.toml', root / '.gitleaks.toml')
-            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': TEST_NAME, 'GIT_COMMITTER_NAME': TEST_NAME, 'GIT_AUTHOR_EMAIL': TEST_EMAIL, 'GIT_COMMITTER_EMAIL': TEST_EMAIL}
+            env = {'PATH': os.environ['PATH'], 'HOME': str(root / 'empty-home'), 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': commits.NAME, 'GIT_COMMITTER_NAME': commits.NAME, 'GIT_AUTHOR_EMAIL': commits.EMAIL, 'GIT_COMMITTER_EMAIL': commits.EMAIL}
             def run(args, **kwargs):
                 return subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, **kwargs)
             self.assertEqual(run(['git', 'init', '--quiet']).returncode, 0)

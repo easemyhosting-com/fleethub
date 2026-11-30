@@ -10,6 +10,13 @@ const listed = staged
   : execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' });
 const files = listed.split('\0').filter(file => file.endsWith('.md'));
 const read = file => staged ? execFileSync('git', ['show', `:${file}`], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
+// A staged commit must link to files that are in the index, not merely present in the working tree.
+const indexed = () => {
+  const entries = execFileSync('git', ['ls-files', '--cached', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const paths = new Set(entries);
+  for (const entry of entries) for (let dir = dirname(entry); dir !== '.'; dir = dirname(dir)) paths.add(dir);
+  return path => paths.has(path);
+};
 
 export function linkProblems(text, file, exists = existsSync) {
   const problems = [];
@@ -33,7 +40,8 @@ export function linkProblems(text, file, exists = existsSync) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const problems = files.flatMap(file => linkProblems(read(file), file));
+  const exists = staged ? indexed() : existsSync;
+  const problems = files.flatMap(file => linkProblems(read(file), file, exists));
   for (const [file, line, reason] of problems) console.error(`doc-link: ${file}:${line}: ${reason}`);
   if (problems.length) process.exit(1);
   console.log(`Documentation links checked (${files.length} files).`);

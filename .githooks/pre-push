@@ -9,4 +9,4 @@ if [ -x "$root/node_modules/.bin/tsc" ] && [ -f "$root/tsconfig.json" ]; then
 else
   echo "Skipping typecheck: run npm ci to enable it." >&2
 fi
-printf '%s\n' "$refs" | python3 "$root/scripts/check-commit-policy.py" --pre-push
+printf '%s' "$refs" | python3 "$root/scripts/check-commit-policy.py" --pre-push

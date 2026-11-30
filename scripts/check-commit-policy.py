@@ -7,14 +7,18 @@ import sys
 import json
 import tempfile
 
-EMAIL_SUFFIX = '@users.noreply.github.com'
+NAME = 'easemyhosting-com'
+EMAIL = '347839428+easemyhosting-com@users.noreply.github.com'
+GITHUB = ('GitHub', 'noreply@github.com')
+# Exact (name, email) pairs. Dependabot commits are created and signed by GitHub with this bot identity.
+AUTHORS = {(NAME, EMAIL), ('dependabot[bot]', '49699333+dependabot[bot]@users.noreply.github.com')}
+COMMITTERS = {(NAME, EMAIL), GITHUB}
 
 
-def identity(author, committer, author_name='', committer_name=''):
-    valid_author = author.endswith(EMAIL_SUFFIX)
-    valid_committer = committer.endswith(EMAIL_SUFFIX) or committer == 'noreply@github.com'
-    valid_names = bool(author_name.strip()) and bool(committer_name.strip())
-    return valid_author and valid_committer and valid_names
+def identity(author, committer, author_name=NAME, committer_name=None):
+    if committer_name is None:
+        committer_name = GITHUB[0] if committer == GITHUB[1] else NAME
+    return (author_name, author) in AUTHORS and (committer_name, committer) in COMMITTERS
 
 
 def message(text):
@@ -24,7 +28,7 @@ def message(text):
     for line in text.splitlines():
         if re.match(r'^\s*(Co-authored-by|Signed-off-by)[ \t]*:', line, re.I):
             match = re.fullmatch(r'\s*(?:Co-authored-by|Signed-off-by)[ \t]*:[^<>]*<([^<>]+)>\s*', line, re.I)
-            if not match or (not match[1].endswith(EMAIL_SUFFIX) and match[1] not in allowed):
+            if not match or match[1] not in allowed:
                 return False
     return True
 
@@ -35,7 +39,7 @@ def check_commits(revision, include_messages=False):
     for commit in commits:
         raw = subprocess.check_output(['git', 'show', '-s', '--format=%ae%x00%ce%x00%an%x00%cn', commit], text=True).strip().split('\0')
         if len(raw) != 4 or not identity(*raw):
-            print(f'Commit identity rejected: {commit}. Use the configured exact noreply identity.')
+            print(f'Commit identity rejected: {commit}. Use the exact project noreply identity; see docs/security-guardrails.md.')
             return 1
         if include_messages:
             body = subprocess.check_output(['git', 'show', '-s', '--format=%B', commit], text=True)
@@ -60,8 +64,9 @@ def scan_history(revision):
             '--log-opts=' + ' '.join(revisions), '.',
         ]
         result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # gitleaks exits 1 both for findings and for fatal errors; only a written report proves the scan ran.
         try:
-            findings = json.loads(report.read_text()) if report.exists() else []
+            findings = json.loads(report.read_text())
         except (OSError, json.JSONDecodeError):
             print('Secret history scan failed; check the local gitleaks installation.')
             return 2
