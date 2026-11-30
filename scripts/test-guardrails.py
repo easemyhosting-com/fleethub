@@ -138,6 +138,15 @@ class Guardrails(unittest.TestCase):
         finally:
             commits.shutil.which, commits.subprocess.run = original_which, original_run
 
+    def test_full_scan_fails_closed_without_gitleaks(self):
+        original_which, original_argv = policy.shutil.which, sys.argv
+        policy.shutil.which = lambda name: None
+        sys.argv = ['check-repository-policy.py']
+        try:
+            self.assertEqual(policy.main(), 2)
+        finally:
+            policy.shutil.which, sys.argv = original_which, original_argv
+
     def test_commit_messages(self):
         self.assertTrue(commits.message('fix(auth): reject invalid input'))
         self.assertFalse(commits.message('misc changes'))
