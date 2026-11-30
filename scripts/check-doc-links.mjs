@@ -31,7 +31,7 @@ export function linkProblems(text, file, exists = existsSync) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
       const path = decodeURIComponent(target.split('#')[0].split('?')[0]);
       if (path.startsWith('/')) { problems.push([file, index + 1, 'absolute local link']); continue; }
-      const resolved = normalize(join(dirname(file), path));
+      const resolved = normalize(join(dirname(file), path)).replace(/\/+$/, '');
       if (resolved.startsWith('..')) { problems.push([file, index + 1, 'link leaves the repository']); continue; }
       if (!exists(resolved)) problems.push([file, index + 1, `missing link target ${resolved}`]);
     }

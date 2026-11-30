@@ -212,8 +212,8 @@ def main():
     # History mode is covered by the gitleaks history scan in check-commit-policy.py; only full scans read the tree.
     if not args.staged and not args.suppressions_only and not args.revision:
         if not shutil.which('gitleaks'):
-            print('Warning: gitleaks is not installed, so the working-tree secret scan was skipped.', file=sys.stderr)
-            return 0
+            print('Secret scan unavailable: install the pinned gitleaks (scripts/install-security-tools.py).')
+            return 2
         with tempfile.TemporaryDirectory(prefix='fleethub-hygiene-') as directory:
             report = Path(directory) / 'gitleaks.json'
             scan_root = Path(directory) / 'tree'

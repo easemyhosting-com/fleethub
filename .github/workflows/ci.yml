@@ -23,6 +23,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Install checksum-pinned gitleaks for the working-tree secret scan
+        run: |
+          python3 scripts/install-security-tools.py "$RUNNER_TEMP/security-bin"
+          echo "$RUNNER_TEMP/security-bin" >> "$GITHUB_PATH"
       - run: npm run check:hygiene
       - run: npm run check:dependencies
       - run: npm run typecheck
