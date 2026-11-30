@@ -24,6 +24,10 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    # The Node.js major is pinned with .nvmrc and CI; change it in a deliberate runtime upgrade.
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
     groups:
       images:
         patterns: ['*']

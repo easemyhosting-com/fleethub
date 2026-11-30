@@ -22,3 +22,8 @@ test('rejects missing targets, whitespace, absolute paths and escapes', () => {
 test('ignores links inside fenced code blocks', () => {
   assert.deepEqual(check('```md\n[a](missing.md)\n```\n'), []);
 });
+
+test('staged mode resolves against indexed paths only', () => {
+  const indexed = new Set(['docs/ROADMAP.md', 'docs']);
+  assert.deepEqual(linkProblems('[a](ROADMAP.md) [b](untracked.md)', 'docs/README.md', path => indexed.has(path)).map(problem => problem[2]), ['missing link target docs/untracked.md']);
+});

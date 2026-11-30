@@ -131,6 +131,7 @@ def paths_and_text(staged, revision=None):
     if revision:
         commits = git('rev-list', *revision.split()).decode().splitlines()
         blobs = {}
+        seen = set()
         for commit in commits:
             tree = git('ls-tree', '-r', '-z', commit)
             for record in filter(None, tree.split(b'\0')):
@@ -143,6 +144,10 @@ def paths_and_text(staged, revision=None):
                     yield relative, None
                     continue
                 key = object_id.decode('ascii')
+                # An unchanged file appears in every commit of a range; check each path and blob pair once.
+                if (relative, key) in seen:
+                    continue
+                seen.add((relative, key))
                 if key not in blobs:
                     blobs[key] = git('cat-file', 'blob', key)
                 data = blobs[key]
@@ -204,7 +209,11 @@ def main():
         print(f'{rule}: {path}:{line}')
     if hits:
         return 1
-    if not args.staged and not args.suppressions_only and shutil.which('gitleaks'):
+    # History mode is covered by the gitleaks history scan in check-commit-policy.py; only full scans read the tree.
+    if not args.staged and not args.suppressions_only and not args.revision:
+        if not shutil.which('gitleaks'):
+            print('Warning: gitleaks is not installed, so the working-tree secret scan was skipped.', file=sys.stderr)
+            return 0
         with tempfile.TemporaryDirectory(prefix='fleethub-hygiene-') as directory:
             report = Path(directory) / 'gitleaks.json'
             scan_root = Path(directory) / 'tree'
@@ -217,8 +226,9 @@ def main():
                 target.write_text(text)
             command = ['gitleaks', 'dir', '--redact', '--no-banner', '--config', str(ROOT / '.gitleaks.toml'), '--report-format', 'json', '--report-path', str(report), str(scan_root)]
             result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            # gitleaks exits 1 both for findings and for fatal errors; only a written report proves the scan ran.
             try:
-                findings = json.loads(report.read_text()) if report.exists() else []
+                findings = json.loads(report.read_text())
             except (OSError, json.JSONDecodeError):
                 print('Secret scan failed; check the local gitleaks installation.')
                 return 2

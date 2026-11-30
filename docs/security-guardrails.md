@@ -41,7 +41,11 @@ git check-ignore security/.local-forbidden.txt
 CI cannot know private seeds that are absent from its checkout. The generic gate
 continues to work without them; this does not prove all private identifiers absent.
 
-Commit messages use Conventional Commits. Commit authors must use a non-empty name and a GitHub noreply address. A GitHub web committer identity is also allowed for committers. Additional agent coauthor addresses require deliberate owner
+Commit messages use Conventional Commits. Commit authors must use the exact
+project name and noreply address, or the exact Dependabot bot identity. The
+GitHub web committer identity is also allowed for committers. Pull requests
+are merged with **Rebase and merge** only: a squash merge would record the
+merging account's own email as the author. Additional agent coauthor addresses require deliberate owner
 approval in `security/allowed-trailer-emails.txt`. Hooks can be bypassed by Git,
 so CI independently enforces the policies. Agents must never bypass hooks.
 
