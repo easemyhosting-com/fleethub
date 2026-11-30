@@ -4,10 +4,12 @@ Planning update, 2026-11-15: R0-R10 are complete. The checked items and test cou
 
 Started 2026-11-08. Source decisions: [current plan](60-reuse-first-onboarding-and-ux-plan.md). This checklist tracks implementation, evidence and remaining work rather than treating the entire roadmap as one release.
 
+Current LAN QA model: Qwen 3.6 35B A3B (`qwen3.6-35b-a3b-mlx` through Codex via CLIProxy). A catalog listing alone does not verify that the model can run a delegated task.
+
 ## First batch
 
 - [x] Review the signed-in reference console and record all 12 navigation pages.
-- [x] Confirm requested testing model availability: `qwen3.8-27b-mlx` through Codex via CLIProxy.
+- [x] Confirm the requested testing model was listed in the provider catalog during the first batch.
 - [x] Split optional Infisical and CLIProxy Compose profiles; retain an explicitly documented legacy combined profile without changing service names or volumes.
 - [x] Keep generated setup files private and make explicit startup choices discoverable. No helper or browser action starts containers.
 - [x] Default new external-service setup to Connect existing; reset installation mode when switching services.
