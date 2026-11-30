@@ -83,7 +83,11 @@ export async function GET(req: Request) {
     const res = redirect(origin, req, "google", true);
     res.headers.append("Set-Cookie", createSessionCookie(token, req));
     return res;
-  } catch {
+  } catch (error) {
+    // The email already belongs to another account, such as a local-password operator. Never merge identities.
+    // Bootstrap and Drizzle name the unique constraint differently; both contain "email".
+    const failure = error as { code?: string; constraint_name?: string };
+    if (failure.code === "23505" && failure.constraint_name?.includes("email")) return redirect(origin, req, "email_in_use");
     return redirect(origin, req, "persistence_unavailable");
   }
 }

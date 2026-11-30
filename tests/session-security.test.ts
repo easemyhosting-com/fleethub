@@ -5,6 +5,7 @@ const database = vi.hoisted(() => ({
   oauth: new Map<string, { verifier: string; issuedAt: number }>(),
   users: new Map<string, string>(),
   failUserWrite: false,
+  emailTaken: false,
   failOAuthConsume: false,
   bootstrapSuccess: true,
   limiter: "allow" as "allow" | "deny" | "fail",
@@ -43,6 +44,7 @@ vi.mock("@/lib/db/client", () => ({
     }
     if (sql.includes("INSERT INTO app_users")) {
       if (database.failUserWrite) throw new Error("database write failed");
+      if (database.emailTaken) throw Object.assign(new Error("duplicate key"), { code: "23505", constraint_name: "app_users_email_key" });
       const id = database.users.get(String(values[3])) || String(values[0]);
       database.users.set(String(values[3]), id);
       return [{ id }];
@@ -276,6 +278,20 @@ describe("Google OAuth browser binding", () => {
     const result = await finishGoogle(new Request(`https://fleet.example.com/api/auth/callback/google?code=good&state=${state}`, { headers: { cookie } }));
     expect(result.headers.get("location")).toContain("persistence_unavailable");
     expect(result.headers.get("set-cookie")).not.toContain("fleethub_session=");
+  });
+
+  it("refuses a Google sign-in whose email belongs to another account without merging", async () => {
+    mockGoogle();
+    database.emailTaken = true;
+    try {
+      const begin = await beginGoogle(new Request("https://fleet.example.com/api/auth/google", { headers: { accept: "application/json" } }));
+      const cookie = (begin.headers.get("set-cookie") || "").split(";")[0];
+      const { url } = await begin.json();
+      const state = new URL(url).searchParams.get("state");
+      const result = await finishGoogle(new Request(`https://fleet.example.com/api/auth/callback/google?code=good&state=${state}`, { headers: { cookie } }));
+      expect(result.headers.get("location")).toContain("auth_error=email_in_use");
+      expect(result.headers.get("set-cookie")).not.toContain("fleethub_session=");
+    } finally { database.emailTaken = false; }
   });
 
   it("uses the persisted user ID on repeat Google sign-in", async () => {
