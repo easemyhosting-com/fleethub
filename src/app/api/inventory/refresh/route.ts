@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { verifyApiAccess, createUnauthorizedResponse, readJsonWithLimit } from "@/lib/auth/guard";
+import { verifyApiAccess, createUnauthorizedResponse, readJsonWithLimit, isOperator } from "@/lib/auth/guard";
 import { confirmEmptyInventory, enqueueInventory } from "@/lib/inventory/service";
 import { accountIdSchema, CollectionError } from "@/lib/inventory/model";
 
 export async function POST(req: Request) {
   const auth = await verifyApiAccess(req, { requireWrite: true });
   if (!auth.authorized) return createUnauthorizedResponse(auth);
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403 });
   const body = await readJsonWithLimit(req);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
   const parsed = z.strictObject({ accountId: accountIdSchema, confirmEmpty: z.boolean().optional() }).safeParse(body.data);

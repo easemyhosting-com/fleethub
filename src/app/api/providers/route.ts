@@ -7,7 +7,7 @@ import { bootstrapDatabase } from "@/lib/db/bootstrap";
 import { pluginRegistry } from "@/lib/plugins/registry";
 import "@/lib/plugins/defaults";
 import { MASTER_CATALOG } from "@/lib/catalog/providers";
-import { verifyApiAccess, createUnauthorizedResponse, readJsonWithLimit } from "@/lib/auth/guard";
+import { verifyApiAccess, createUnauthorizedResponse, readJsonWithLimit, isOperator } from "@/lib/auth/guard";
 import { classifyProviderConfig, providerOnboardingSchema, publicProviderMeta } from "@/lib/providers/config-security";
 import { identityEmail } from "@/lib/fleet/accounts";
 import { accountScope, findDuplicateAccount, recordAccountScope } from "@/lib/fleet/accounts";
@@ -147,6 +147,7 @@ export async function POST(req: Request) {
   if (!auth.authorized) {
     return createUnauthorizedResponse(auth);
   }
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403 });
 
   try {
     const body = await readJsonWithLimit<unknown>(req, 16 * 1024);
@@ -245,6 +246,7 @@ export async function DELETE(req: Request) {
   if (!auth.authorized) {
     return createUnauthorizedResponse(auth);
   }
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403 });
 
   try {
     const url = new URL(req.url);
