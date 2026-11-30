@@ -16,6 +16,9 @@ const exempt: Record<string, string> = {
   "mcp POST": "read-only JSON-RPC tools; execution tools are rejected",
 };
 
+// Names of the functions a snippet calls, collected with one literal pattern instead of per-name expressions.
+const calls = (code: string) => new Set([...code.matchAll(/\b(\w+)\(/g)].map(match => match[1]));
+
 function routes(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
     entry.isDirectory() ? routes(join(dir, entry.name)) : entry.name === "route.ts" ? [join(dir, entry.name)] : []);
@@ -33,13 +36,13 @@ function mutatingHandlers() {
       grew = false;
       for (const [, name, body] of bodies) {
         if (helpers.includes(name)) continue;
-        if (/isOperator\(|scope !== "operator"/.test(body) || helpers.some(helper => new RegExp(`\\b${helper}\\(`).test(body))) { helpers.push(name); grew = true; }
+        if (/isOperator\(|scope !== "operator"/.test(body) || helpers.some(helper => calls(body).has(helper))) { helpers.push(name); grew = true; }
       }
     }
     return source.split(/(?=export (?:async )?function (?:GET|POST|PUT|PATCH|DELETE)\b)/).flatMap(part => {
       const method = /^export (?:async )?function (POST|PUT|PATCH|DELETE)\b/.exec(part)?.[1];
       if (!method) return [];
-      const checked = /isOperator\(|scope !== "operator"/.test(part) || helpers.some(name => new RegExp(`\\b${name}\\(`).test(part));
+      const checked = /isOperator\(|scope !== "operator"/.test(part) || helpers.some(name => calls(part).has(name));
       return [{ key: `${route} ${method}`, checked }];
     });
   });
