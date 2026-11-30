@@ -64,20 +64,31 @@ def approved_literals(root):
     return entries
 
 
-def scan(root, seeds, staged=False):
+def scan(root, seeds, staged=False, revision=None):
     rules = patterns(seeds)
     allowed = approved_literals(root)
     if not rules:
         return []
     command = ["git", "-C", str(root)]
-    selection = ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"] if staged else ["ls-files", "-z"]
-    paths = subprocess.check_output(command + selection).split(b"\0")
-    hits = []
-    for encoded in filter(None, paths):
-        relative = encoded.decode("utf8")
+    if revision:
+        commits = subprocess.check_output(command + ["rev-list", *revision.split()], text=True).splitlines()
+        paths = []
+        for commit in commits:
+            tree = subprocess.check_output(command + ["ls-tree", "-r", "-z", commit])
+            for record in filter(None, tree.split(b"\0")):
+                metadata, relative_raw = record.split(b"\t", 1)
+                mode, object_type, object_id = metadata.split()
+                if object_type == b"blob":
+                    paths.append((commit, relative_raw.decode("utf8"), object_id.decode("ascii")))
+    else:
+        selection = ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"] if staged else ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]
+        paths = [(None, value.decode("utf8"), None) for value in subprocess.check_output(command + selection).split(b"\0") if value]
+    hits = set()
+    blob_text = {}
+    for commit, relative, object_id in paths:
         path = root / relative
         # Private sources are never scanned or disclosed, even if added by mistake.
-        if path.name.startswith(".env") or relative.startswith("security/.local-forbidden"):
+        if path.name.startswith(".env") or relative.startswith("security/.local-forbidden") or relative == "security/allowed-identifiers.txt":
             continue
         if not staged and path.is_symlink():
             continue
@@ -87,6 +98,10 @@ def scan(root, seeds, staged=False):
                 if mode == b"120000":
                     continue
                 text = subprocess.check_output(command + ["show", ":" + relative]).decode("utf8")
+            elif revision:
+                if object_id not in blob_text:
+                    blob_text[object_id] = subprocess.check_output(command + ["cat-file", "blob", object_id]).decode("utf8")
+                text = blob_text[object_id]
             else:
                 text = path.read_text()
         except UnicodeDecodeError:
@@ -97,19 +112,20 @@ def scan(root, seeds, staged=False):
                     line = line.replace(literal, "")
             for identity, confidence, expression in rules:
                 if expression.search(line):
-                    hits.append((identity, confidence, relative, line_number))
-    return hits
+                    hits.add((identity, confidence, relative, line_number))
+    return sorted(hits)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Check private identifier locations; never print values")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--staged", action="store_true")
+    parser.add_argument("--revision", help="scan every commit selected by git revision arguments")
     args = parser.parse_args()
     seed = args.root / "security/.local-forbidden.txt"
-    supplement = Path.home() / "fleethub-audit-private/seed/supplement.txt"
+    supplement = Path.home() / ".config/fleethub/hygiene-patterns.txt"
     try:
-        hits = scan(args.root, [seed, supplement], staged=args.staged)
+        hits = scan(args.root, [seed, supplement], staged=args.staged, revision=args.revision)
     except (OSError, ValueError, subprocess.SubprocessError):
         print("Private identifier check unavailable; check local seed permissions and format")
         return 2

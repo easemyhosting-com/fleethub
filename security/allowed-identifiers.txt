@@ -1,8 +1,6 @@
 # exact literal or CIDR<TAB>justification<TAB>optional exact file or directory scope
-347839428+easemyhosting-com@users.noreply.github.com	Configured project identity
 GitHub <noreply@github.com>	GitHub merge committer identity
 noreply@github.com	GitHub web merge committer email
-https://github.com/easemyhosting-com/fleethub	Canonical repository URL
 example.com	Reserved example domain
 example.org	Reserved example domain
 example.net	Reserved example domain

@@ -5,4 +5,9 @@ for (const file of files) {
   if (!file.includes('/') && !allowed.has(file)) throw new Error(`Unexpected root file: ${file}`);
   if (/(^|\/)(node_modules|coverage|\.next|user_inputs|\.playwright-cli|reports|test-results)(\/|$)|(^|\/)\.env|\.(pem|key|tsbuildinfo)$/.test(file)) throw new Error(`Generated or sensitive file exposed to Git: ${file}`);
 }
-console.log('Repository hygiene checks passed.');
+try {
+  execFileSync('bash', ['scripts/check-forbidden.sh'], { stdio: 'inherit' });
+  console.log('Repository hygiene checks passed.');
+} catch {
+  process.exitCode = 1;
+}

@@ -20,11 +20,13 @@ class PrivateIdentifierTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
-        self.root = Path(self.directory.name)
+        parent = Path(self.directory.name)
+        self.root = parent / "repo"
+        self.root.mkdir()
         subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
         (self.root / "sample.txt").write_text("SyntheticOwnerForTest uses synthetic-contact@example.invalid\n")
         subprocess.run(["git", "-C", str(self.root), "add", "sample.txt"], check=True)
-        self.seed = self.root / "private-seed.txt"
+        self.seed = parent / "private-seed.txt"
 
     def test_missing_seed_is_safe(self):
         self.assertEqual(checker.scan(self.root, [self.seed]), [])
@@ -50,7 +52,7 @@ class PrivateIdentifierTests(unittest.TestCase):
         self.assertEqual(checker.scan(self.root, [self.seed], staged=True), hits)
 
     def test_optional_supplement_is_scanned_without_seed(self):
-        supplement = self.root / "supplement.txt"
+        supplement = self.root.parent / "supplement.txt"
         supplement.write_text("literal\tSyntheticOwnerForTest\n")
         self.assertTrue(checker.scan(self.root, [self.seed, supplement]))
 
@@ -59,11 +61,12 @@ class PrivateIdentifierTests(unittest.TestCase):
         hits = checker.scan(self.root, [self.seed])
         self.assertTrue(any(h[1] == "name fragment" for h in hits))
 
-    def test_untracked_data_is_not_read(self):
+    def test_full_scan_includes_untracked_data(self):
         (self.root / "sample.txt").write_text("public example\n")
         self.seed.write_text("literal\tSyntheticOwnerForTest\n")
         (self.root / "untracked.txt").write_text("SyntheticOwnerForTest\n")
-        self.assertEqual(checker.scan(self.root, [self.seed]), [])
+        hits = checker.scan(self.root, [self.seed])
+        self.assertEqual(hits, [("ID-1", "full", "untracked.txt", 1)])
 
 
     def test_shell_entry_point_with_and_without_ignored_seed(self):
