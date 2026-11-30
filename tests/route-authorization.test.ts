@@ -25,11 +25,19 @@ function mutatingHandlers() {
   return routes(root).flatMap(file => {
     const source = readFileSync(file, "utf8");
     const route = relative(root, file).replace(/\/route\.ts$/, "");
-    // Local helpers such as operatorWrite() count when their own body checks isOperator.
-    const helpers = [...source.matchAll(/(?:async )?function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)]
-      .filter(match => !/^(GET|POST|PUT|PATCH|DELETE)$/.test(match[1]) && /isOperator\(/.test(match[2])).map(match => match[1]);
-    return source.split(/(?=export async function (?:GET|POST|PUT|PATCH|DELETE)\b)/).flatMap(part => {
-      const method = /^export async function (POST|PUT|PATCH|DELETE)\b/.exec(part)?.[1];
+    // Local helpers such as operatorWrite() count when their body checks isOperator, directly or via another helper.
+    const bodies = [...source.matchAll(/(?:async )?function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)]
+      .filter(match => !/^(GET|POST|PUT|PATCH|DELETE)$/.test(match[1]));
+    const helpers: string[] = [];
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [, name, body] of bodies) {
+        if (helpers.includes(name)) continue;
+        if (/isOperator\(|scope !== "operator"/.test(body) || helpers.some(helper => new RegExp(`\\b${helper}\\(`).test(body))) { helpers.push(name); grew = true; }
+      }
+    }
+    return source.split(/(?=export (?:async )?function (?:GET|POST|PUT|PATCH|DELETE)\b)/).flatMap(part => {
+      const method = /^export (?:async )?function (POST|PUT|PATCH|DELETE)\b/.exec(part)?.[1];
       if (!method) return [];
       const checked = /isOperator\(|scope !== "operator"/.test(part) || helpers.some(name => new RegExp(`\\b${name}\\(`).test(part));
       return [{ key: `${route} ${method}`, checked }];
@@ -40,8 +48,9 @@ function mutatingHandlers() {
 describe("route authorization inventory", () => {
   const handlers = mutatingHandlers();
 
-  it("finds the API's mutating handlers", () => {
+  it("finds the API's mutating handlers, including non-async exports", () => {
     expect(handlers.length).toBeGreaterThan(30);
+    expect(handlers.map(handler => handler.key)).toEqual(expect.arrayContaining(["gitops/github POST", "gitops/github DELETE"]));
   });
 
   it("requires an operator on every mutating handler unless it is explicitly exempt", () => {
