@@ -69,6 +69,16 @@ class PrivateIdentifierTests(unittest.TestCase):
         self.assertEqual(hits, [("ID-1", "full", "untracked.txt", 1)])
 
 
+    def test_revision_scan_ignores_working_tree_symlinks(self):
+        self.seed.write_text("literal\tSyntheticOwnerForTest\n")
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        subprocess.run(["git", "-C", str(self.root), "commit", "--quiet", "-m", "test: fixture"], check=True, env=env)
+        sample = self.root / "sample.txt"
+        sample.unlink()
+        sample.symlink_to(self.root.parent / "elsewhere.txt")
+        hits = checker.scan(self.root, [self.seed], revision="HEAD")
+        self.assertEqual(hits, [("ID-1", "full", "sample.txt", 1)])
+
     def test_shell_entry_point_with_and_without_ignored_seed(self):
         (self.root / "scripts").mkdir()
         shutil.copyfile(MODULE, self.root / "scripts/check-private-identifiers.py")

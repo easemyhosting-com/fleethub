@@ -56,7 +56,7 @@ and `pre-push` active. Follow the [security guardrails](security-guardrails.md)
 before committing or pushing. Keep PII, private project identifiers, secrets,
 and SSH key material out of Git history.
 
-As of 2026-12-01, `main` requires these status checks: `quality`,
+As of 2026-11-30 (UTC), `main` requires these status checks: `quality`,
 `dependencies`, `codeql`, `container`, `secrets`, `inventory`, `CodeRabbit`,
 `policy`, `configuration-security`, `static-analysis`, `dependency-review` and
 `owner-review`. Secret scanning and push protection are enabled. Verify current
@@ -64,7 +64,9 @@ protections before merging.
 
 Merge pull requests with **Rebase and merge**; squash and merge commits are
 disabled. A squash merge records the merging account's own commit email as
-the author, which bypasses the pull request identity check. The `policy` job
+the author, which bypasses the pull request identity check. A rebase merge
+keeps each author but records the merging account as committer, so merge only
+from the project account, whose commit email is its noreply address. The `policy` job
 also checks every commit pushed to `main` and fails if one has an identity
 outside the policy.
 

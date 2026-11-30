@@ -224,7 +224,7 @@ def main():
                 target = scan_root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text)
-            command = ['gitleaks', 'dir', '--redact', '--no-banner', '--config', str(ROOT / '.gitleaks.toml'), '--report-format', 'json', '--report-path', str(report), str(scan_root)]
+            command = ['gitleaks', 'dir', '--redact', '--no-banner', '--ignore-gitleaks-allow', '--config', str(ROOT / '.gitleaks.toml'), '--report-format', 'json', '--report-path', str(report), str(scan_root)]
             result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             # gitleaks exits 1 both for findings and for fatal errors; only a written report proves the scan ran.
             try:
@@ -237,7 +237,8 @@ def main():
                 print(f"{finding.get('RuleID', 'secret')}: {relative}:{finding.get('StartLine', 0)}")
             if findings:
                 return 1
-            if result.returncode not in (0, 1):
+            # Exit 1 means leaks were found; with an empty report it can only be a failed or partial scan.
+            if result.returncode != 0:
                 print('Secret scan failed; check the local gitleaks installation.')
                 return 2
     return 0
