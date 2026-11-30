@@ -20,6 +20,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const access = await verifyApiAccess(req, { requireWrite: true });
   if (!access.authorized) return createUnauthorizedResponse(access);
+  if (!isOperator(access)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403 });
   const body = await readJsonWithLimit<unknown>(req, 16 * 1024);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
   const parsed = requestSchema.safeParse(body.data);
