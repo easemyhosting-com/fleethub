@@ -61,7 +61,8 @@ def scan_history(revision):
             'gitleaks', 'git', '--redact', '--no-banner', '--ignore-gitleaks-allow',
             '--config', str(Path(__file__).resolve().parent.parent / '.gitleaks.toml'),
             '--report-format', 'json', '--report-path', str(report),
-            '--log-opts=' + ' '.join(revisions), '.',
+            # Merge commits get their own diff so a secret introduced only by a merge result is scanned too.
+            '--log-opts=--diff-merges=separate ' + ' '.join(revisions), '.',
         ]
         result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         # gitleaks exits 1 both for findings and for fatal errors; only a written report proves the scan ran.

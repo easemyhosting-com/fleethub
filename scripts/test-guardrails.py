@@ -159,6 +159,32 @@ class Guardrails(unittest.TestCase):
         finally:
             commits.shutil.which, commits.subprocess.run = original_which, original_run
 
+    @unittest.skipUnless(shutil.which('gitleaks'), 'gitleaks is required for the merge fixture')
+    def test_history_scan_covers_secrets_added_only_by_a_merge(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = {**os.environ, 'GIT_AUTHOR_NAME': commits.NAME, 'GIT_AUTHOR_EMAIL': commits.EMAIL, 'GIT_COMMITTER_NAME': commits.NAME, 'GIT_COMMITTER_EMAIL': commits.EMAIL, 'GIT_CONFIG_GLOBAL': '/dev/null'}
+            git = lambda *args: subprocess.run(['git', *args], cwd=root, env=env, check=True, capture_output=True)
+            git('init', '--quiet', '-b', 'main')
+            for name, branch in [('base.txt', None), ('side.txt', 'side'), ('main.txt', 'main')]:
+                if branch == 'side':
+                    git('switch', '--quiet', '-c', 'side')
+                elif branch == 'main':
+                    git('switch', '--quiet', 'main')
+                (root / name).write_text(name + '\n')
+                git('add', name)
+                git('commit', '--quiet', '-m', 'test: ' + name)
+            git('merge', '--quiet', '--no-commit', 'side')
+            (root / 'merged.pem').write_text(synthetic_key())
+            git('add', 'merged.pem')
+            git('commit', '--quiet', '-m', 'test: synthetic merge-only key')
+            original = os.getcwd()
+            os.chdir(root)
+            try:
+                self.assertEqual(commits.scan_history('HEAD~2..HEAD'), 1)
+            finally:
+                os.chdir(original)
+
     def test_commit_messages(self):
         self.assertTrue(commits.message('fix(auth): reject invalid input'))
         self.assertFalse(commits.message('misc changes'))

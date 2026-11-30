@@ -24,7 +24,7 @@ jobs:
           echo "$RUNNER_TEMP/security-bin" >> "$GITHUB_PATH"
       - name: Full-history secret audit
         if: always()
-        run: gitleaks git --redact --no-banner --ignore-gitleaks-allow --log-opts=--all .
+        run: gitleaks git --redact --no-banner --ignore-gitleaks-allow --log-opts="--diff-merges=separate --all" .
       - name: Full-history identifiers
         if: always()
         run: python3 scripts/check-history-policy.py
