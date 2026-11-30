@@ -27,3 +27,8 @@ test('staged mode resolves against indexed paths only', () => {
   const indexed = new Set(['docs/ROADMAP.md', 'docs']);
   assert.deepEqual(linkProblems('[a](ROADMAP.md) [b](untracked.md)', 'docs/README.md', path => indexed.has(path)).map(problem => problem[2]), ['missing link target docs/untracked.md']);
 });
+
+test('accepts links to tracked directories with a trailing slash', () => {
+  const indexed = new Set(['docs/verification', 'docs/verification/run.md']);
+  assert.deepEqual(linkProblems('[v](verification/)', 'docs/README.md', path => indexed.has(path)), []);
+});

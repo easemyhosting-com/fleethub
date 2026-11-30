@@ -15,6 +15,9 @@ staged Markdown files. The pre-push hook runs the TypeScript typecheck when
 dependencies are installed, then scans every unpublished commit and its target
 tree, including content removed by a later commit in the range.
 `npm run check:hygiene` checks links in every Markdown file in the repository.
+CI repeats the sensitive-path and forbidden-content scan over every commit of
+a pull request and over every commit that lands on `main`. Private identifier
+seeds exist only on maintainer machines, so that range scan runs locally.
 
 The generic checker prints only rule names and locations. Exact placeholders and
 CIDRs live in `security/allowed-identifiers.txt`, with justification and optional
