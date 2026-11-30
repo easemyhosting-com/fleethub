@@ -46,7 +46,7 @@ before pushing. No private development commits may appear in that range.
 
 Changing remote names alone neither migrates history nor changes a PR's target.
 Keep private reconciliation separate until its work is preserved and its checks
-pass. An equivalent tree can prove preservation after a squash even when ancestry
+pass. An equivalent tree can prove preservation after a rebase merge even when ancestry
 does not; inspect the exact trees before deleting a branch. Never force-reset main.
 
 ## Checks and review
@@ -74,8 +74,8 @@ Rewriting `main` would need a force-push, so it is not planned.
 
 Read CodeRabbit's actual latest review and summary at the exact head. A skipped,
 rate-limited or merely green check does not establish that code was reviewed.
-Verify every actionable finding, including outside-diff comments. Merge normally
-with a squash when checks and review permit. Never use an administrator override.
+Verify every actionable finding, including outside-diff comments. Merge with
+**Rebase and merge** when checks and review permit. Never use an administrator override.
 
 The public workflow currently uses GitHub-hosted Ubuntu runners. The private
 reconciliation workflow has separate self-hosted routing and an explicit Node
