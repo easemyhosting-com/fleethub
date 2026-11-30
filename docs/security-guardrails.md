@@ -10,7 +10,9 @@ Install gitleaks 8.30.1 from its official release using a verified checksum. CI
 uses `scripts/install-security-tools.py` for the pinned Linux binary. Local
 commits fail if gitleaks is unavailable. Run `npm run test:guardrails`,
 `npm run check:security`, `npm run typecheck` and `npm test` before committing.
-The Compose hook scans staged content rather than a changed working copy.
+The pre-commit hook scans staged content. The pre-push hook scans every
+unpublished commit and its target tree, including content removed by a later
+commit in the range.
 
 The generic checker prints only rule names and locations. Exact placeholders and
 CIDRs live in `security/allowed-identifiers.txt`, with justification and optional
@@ -30,16 +32,14 @@ set its permissions to 700, and keep `identifiers.txt` and optional
 values into issues, PRs or agent chat. Create the ignored link explicitly:
 
 ```sh
-ln -s ~/fleethub-audit-private/seed/identifiers.txt security/.local-forbidden.txt
+ln -s /path/to/private-identifiers.txt security/.local-forbidden.txt
 git check-ignore security/.local-forbidden.txt
 ```
 
 CI cannot know private seeds that are absent from its checkout. The generic gate
 continues to work without them; this does not prove all private identifiers absent.
 
-Commit messages use Conventional Commits. Commit authors must use the exact
-configured project name and noreply address; the exact GitHub web committer
-identity is also allowed for committers. Additional agent coauthor addresses require deliberate owner
+Commit messages use Conventional Commits. Commit authors must use a non-empty name and a GitHub noreply address. A GitHub web committer identity is also allowed for committers. Additional agent coauthor addresses require deliberate owner
 approval in `security/allowed-trailer-emails.txt`. Hooks can be bypassed by Git,
 so CI independently enforces the policies. Agents must never bypass hooks.
 

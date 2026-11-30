@@ -1,6 +1,6 @@
 # Public release verification
 
-FleetHub was published at [easemyhosting-com/fleethub](https://github.com/easemyhosting-com/fleethub) under Apache-2.0. Published initial commit: `0af8cd8a5d3de312a639414ec90c6a0aafe6dbb4`.
+FleetHub was published in this public repository under Apache-2.0. Published initial commit: `0af8cd8a5d3de312a639414ec90c6a0aafe6dbb4`.
 
 ## History and content
 
@@ -20,7 +20,7 @@ The [independent LUNA pass](2026-11-08-luna-app-test.md) completed without a con
 
 Secret scanning, push protection, private vulnerability reporting and dependency alerts are enabled. Main requires the six CI job checks, pull requests, linear history and resolved conversations. Administrators are included; force pushes and branch deletion are disabled. CodeQL uploads are configured for subsequent runs.
 
-The [release CI run](https://github.com/easemyhosting-com/fleethub/actions/runs/42472967279) is separate from local evidence. All six jobs passed on the published commit, including CodeQL and secret scanning. The earlier secret job failed during scanner installation before scanning. The refreshed run's secret job passed.
+The release CI run (GitHub Actions run 42472967279) is separate from local evidence. All six jobs passed on the published commit, including CodeQL and secret scanning. The earlier secret job failed during scanner installation before scanning. The refreshed run's secret job passed.
 
 Update, 2026-11-09: the CodeRabbit GitHub App is installed. It submitted reviews on pull requests #4 onward; #1 through #3 merged without one. `main` now requires its `CodeRabbit` check in addition to the six CI jobs. A passing check does not by itself show that a review ran, because skipped or rate-limited reviews can also pass. Greptile has not reviewed any pull request and is not a required check; its installation still needs owner authorization. Shared map/list/identity details and filters (R7), project-filter coordination and the non-LLM authorization adapter (R10) have since merged. See the [delivery tracker](../61-reuse-first-delivery-tasks.md).
 
