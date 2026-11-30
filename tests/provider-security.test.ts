@@ -11,7 +11,7 @@ vi.mock("../src/lib/db/client", () => ({ queryClient: Object.assign(mocks.query,
 vi.mock("../src/lib/db/bootstrap", () => ({ bootstrapDatabase: mocks.bootstrap }));
 vi.mock("../src/lib/auth/guard", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/lib/auth/guard")>();
-  return { ...original, verifyApiAccess: vi.fn(async () => ({ authorized: mocks.authorized, status: mocks.authorized ? 200 : 401 })) };
+  return { ...original, verifyApiAccess: vi.fn(async () => ({ authorized: mocks.authorized, status: mocks.authorized ? 200 : 401, ...(mocks.authorized ? { principalId: "api:admin" } : {}) })) };
 });
 vi.mock("../src/lib/providers/oci", () => ({ getOciFleetResources: vi.fn(async () => ({})) }));
 vi.mock("../src/lib/providers/cloudflare", () => ({ getCloudflareResources: vi.fn(async () => ({})) }));

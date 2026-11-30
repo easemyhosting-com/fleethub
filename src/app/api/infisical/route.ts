@@ -6,6 +6,7 @@ import {
   verifyApiAccess,
   createUnauthorizedResponse,
   readJsonWithLimit,
+  isOperator,
 } from "@/lib/auth/guard";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
   if (!auth.authorized) {
     return createUnauthorizedResponse(auth);
   }
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403 });
 
   try {
     const bodyRes = await readJsonWithLimit(req);

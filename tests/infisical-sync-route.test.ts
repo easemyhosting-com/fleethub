@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const fixture = vi.hoisted(() => ({ writes: [] as unknown[][], refs: [] as Record<string, unknown>[], failWrite: false, failStatus: false }));
 
 vi.mock("@/lib/auth/guard", () => ({
-  verifyApiAccess: async () => ({ authorized: true, status: 200 }),
+  verifyApiAccess: async () => ({ authorized: true, status: 200, principalId: "api:admin" }),
+  isOperator: (auth: { principalId?: string }) => auth.principalId === "api:admin",
   createUnauthorizedResponse: () => new Response(null, { status: 401 }),
   readJsonWithLimit: async (req: Request) => ({ ok: true, data: await req.json() }),
 }));

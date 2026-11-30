@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { errorSummary } from "@/lib/log/safe-error";
-import { verifyApiAccess, createUnauthorizedResponse, readJsonWithLimit } from "@/lib/auth/guard";
+import { verifyApiAccess, createUnauthorizedResponse, readJsonWithLimit, isOperator } from "@/lib/auth/guard";
 import { bootstrapDatabase } from "@/lib/db/bootstrap";
 import { queryClient } from "@/lib/db/client";
 import { projectSlug } from "@/lib/projects/schemas";
@@ -79,6 +79,7 @@ export async function POST(req: Request) {
   if (!auth.authorized) {
     return createUnauthorizedResponse(auth);
   }
+  if (!isOperator(auth)) return NextResponse.json({ error: "Forbidden: operator access required." }, { status: 403 });
 
   const payloadResult = await readJsonWithLimit(req);
   if (!payloadResult.ok) {
