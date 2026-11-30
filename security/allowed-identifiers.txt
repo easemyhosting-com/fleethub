@@ -38,3 +38,5 @@ localhost	Loopback service endpoints
 100.99.99.99	Synthetic Tailscale address classification fixture	tests/onboarding-database.integration.test.ts
 100.101.102.103	Synthetic Tailscale address classification fixture	tests/onboarding.test.ts
 100.64.0.1	Synthetic Tailscale address classification fixture	tests/plugins.test.ts
+support@github.com	Dependabot sign-off trailer, accepted only on Dependabot-authored commits	scripts/check-commit-policy.py
+support@github.com	Dependabot sign-off trailer fixture	scripts/test-guardrails.py

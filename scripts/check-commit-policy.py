@@ -13,6 +13,9 @@ GITHUB = ('GitHub', 'noreply@github.com')
 # Exact (name, email) pairs. Dependabot commits are created and signed by GitHub with this bot identity.
 AUTHORS = {(NAME, EMAIL), ('dependabot[bot]', '49699333+dependabot[bot]@users.noreply.github.com')}
 COMMITTERS = {(NAME, EMAIL), GITHUB}
+DEPENDABOT = '49699333+dependabot[bot]@users.noreply.github.com'
+# Dependabot signs off its own commits with this exact trailer; it is accepted only on Dependabot-authored commits.
+DEPENDABOT_TRAILER = 'support@github.com'
 
 
 def identity(author, committer, author_name=NAME, committer_name=None):
@@ -21,10 +24,12 @@ def identity(author, committer, author_name=NAME, committer_name=None):
     return (author_name, author) in AUTHORS and (committer_name, committer) in COMMITTERS
 
 
-def message(text):
+def message(text, author=None):
     if not re.fullmatch(r'(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^\r\n()]+\))?!?: .+', text.split('\n', 1)[0]):
         return False
     allowed = set((Path(__file__).parent.parent / 'security/allowed-trailer-emails.txt').read_text().splitlines())
+    if author == DEPENDABOT:
+        allowed.add(DEPENDABOT_TRAILER)
     for line in text.splitlines():
         if re.match(r'^\s*(Co-authored-by|Signed-off-by)[ \t]*:', line, re.I):
             match = re.fullmatch(r'\s*(?:Co-authored-by|Signed-off-by)[ \t]*:[^<>]*<([^<>]+)>\s*', line, re.I)
@@ -43,7 +48,7 @@ def check_commits(revision, include_messages=False):
             return 1
         if include_messages:
             body = subprocess.check_output(['git', 'show', '-s', '--format=%B', commit], text=True)
-            if not message(body):
+            if not message(body, raw[0]):
                 print(f'Commit message or trailer rejected: {commit}. Use Conventional Commits and approved noreply trailers.')
                 return 1
     return 0
