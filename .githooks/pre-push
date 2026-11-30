@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
-exec python3 "$root/scripts/check-commit-policy.py" --pre-push
+# The pushed refs arrive on stdin; keep them for the policy check after the typecheck.
+refs="$(cat)"
+# CI enforces the typecheck independently; locally it runs once dependencies are installed.
+if [ -x "$root/node_modules/.bin/tsc" ] && [ -f "$root/tsconfig.json" ]; then
+  (cd "$root" && node_modules/.bin/tsc --noEmit) || { echo "Typecheck failed; fix it before pushing." >&2; exit 1; }
+else
+  echo "Skipping typecheck: run npm ci to enable it." >&2
+fi
+printf '%s\n' "$refs" | python3 "$root/scripts/check-commit-policy.py" --pre-push

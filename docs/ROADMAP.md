@@ -38,11 +38,12 @@ See [scope and guardrails](01-scope-and-guardrails.md),
 
 ## Near term
 
-- Fix first-operator setup in non-local mode. On fresh PostgreSQL, the auth
-  route returns HTTP 503 before the worker creates the shared rate-limit table.
-  Have the web process ensure schema readiness before its first limiter call.
-  Verify worker-stopped registration, concurrent initialization, an existing
-  database, and HTTP 503 during database loss on disposable PostgreSQL.
+- Fix first-operator setup in non-local mode (fix in review). On fresh
+  PostgreSQL the auth route returned HTTP 503 until the worker created the
+  shared rate-limit table. The web process now creates the table before its
+  first limiter call. Verified on disposable PostgreSQL 18.7 with the worker
+  stopped, two replicas initializing concurrently, a worker-initialized
+  database, and HTTP 503 while the database is down.
 - Complete synthetic release acceptance on the fixed revision. Cover
   authenticated browser setup, optional integration skips, manual inventory,
   agent access and revocation over HTTP and MCP, project needs, storage
@@ -55,6 +56,13 @@ See [scope and guardrails](01-scope-and-guardrails.md),
   have the repository owner make the history `policy` job required on `main`
   and confirm remote push protection, and settle how to handle commits on
   `main` that were published before the noreply identity rule.
+- Close the open items from the external threat model. Operator checks on the
+  remaining guard-only mutations and an explicit Google email-conflict error
+  are in review. Still open: unauthenticated callers share one login
+  rate-limit bucket unless `FLEETHUB_TRUSTED_IP_HEADER` is set, so one client
+  can block sign-in for others; add a per-account login limit and warn at
+  startup in non-local mode. Cap YAML documents per file and workloads per
+  GitOps report.
 - Complete the resource-advisor boundaries and improve fit explanations using
   measured capacity, billing evidence and explicit unknown states.
 - Finish the documented credential-backend selection and migration workflow

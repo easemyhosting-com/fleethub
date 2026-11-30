@@ -7,6 +7,7 @@ for (const file of files) {
 }
 try {
   execFileSync('bash', ['scripts/check-forbidden.sh'], { stdio: 'inherit' });
+  execFileSync('node', ['scripts/check-doc-links.mjs'], { stdio: 'inherit' });
   console.log('Repository hygiene checks passed.');
 } catch {
   process.exitCode = 1;
