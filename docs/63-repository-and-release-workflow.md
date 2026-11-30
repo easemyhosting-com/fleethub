@@ -10,8 +10,8 @@ Verified 2026-11-15 against GitHub repository metadata and public main `b7e032b`
 
 ## Canonical repository
 
-Code, durable technical documentation, reviews and releases belong to
-[easemyhosting-com/fleethub](https://github.com/easemyhosting-com/fleethub).
+Code, durable technical documentation, reviews and releases belong to this
+public repository.
 It is public. It was published with fresh audited history, rather than transferring
 or making the original private development repository public. The two repositories
 are independent, not a GitHub fork pair.
@@ -24,18 +24,18 @@ Do not start new product features in the private repository.
 
 ## Use a clean public checkout
 
-For new work:
+For new work, substitute the public clone URL for the example below.
 
 ```bash
-git clone https://github.com/easemyhosting-com/fleethub.git fleethub-public
+git clone https://example.com/owner/fleethub.git fleethub-public
 cd fleethub-public
 git switch -c docs/example-update origin/main
 ```
 
 In an existing checkout, inspect `git remote -v`, branch tracking and `git status`
 first. Remote names are aliases: `origin` may still identify the old private repo.
-An explicit `--repo easemyhosting-com/fleethub` is required for GitHub operations
-until a checkout has been verified. Use the account with the required repository
+Pass the verified public `OWNER/REPO` to `gh --repo` if the checkout's remote
+has yet to be verified. Use the account with the required repository
 permissions, and restore any previously active account afterward.
 
 Never merge the historical private branch into public main, push private main to
@@ -51,10 +51,16 @@ does not; inspect the exact trees before deleting a branch. Never force-reset ma
 
 ## Checks and review
 
-Public main currently requires an up-to-date PR, linear history, resolved
-conversations and these checks: `quality`, `dependencies`, `codeql`, `container`,
-`secrets`, `inventory`, `CodeRabbit`. No human approval count is currently required.
-Verify protections again before merging; do not infer readiness from this snapshot.
+Run `npm run prepare` in each new clone and keep `pre-commit`, `commit-msg`,
+and `pre-push` active. Follow the [security guardrails](security-guardrails.md)
+before committing or pushing. Keep PII, private project identifiers, secrets,
+and SSH key material out of Git history.
+
+The required status checks observed on public `main` were `quality`,
+`dependencies`, `codeql`, `container`, `secrets`, `inventory`, and `CodeRabbit`.
+The Configuration security workflow also runs the `policy` job, which scans PR
+commit history for secrets. Making `policy` required and verifying remote push
+protection are open owner tasks. Verify current protections before merging.
 
 Read CodeRabbit's actual latest review and summary at the exact head. A skipped,
 rate-limited or merely green check does not establish that code was reviewed.

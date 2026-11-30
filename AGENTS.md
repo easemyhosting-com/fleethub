@@ -48,7 +48,9 @@ data, docs, and logs, will be world-readable forever. Assume a hostile reader.
 - Any security-relevant change needs a test that would have failed before the fix.
 
 ## Workflow
+- Use [the product roadmap](docs/ROADMAP.md) for delivery order. Update affected statuses with verification evidence before handing work over.
 - Branch, small commits, Conventional Commits, tests green before commit.
+- Keep PII, private project identifiers, secrets, and SSH key material out of the repository and Git history. Run `npm run prepare` in each new clone. Require `pre-commit` and `commit-msg` on every commit and `pre-push` on every push. Fix any hook failure before proceeding.
 - Run before every commit: `<lint>`, `<typecheck>`, `<test>`, `scripts/check-forbidden.sh`.
 - PR description: what changed, why, security impact, tests added, dependencies added (with justification).
 - If unsure, ask the human. Do not guess on security decisions.

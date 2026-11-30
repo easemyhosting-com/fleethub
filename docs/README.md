@@ -2,6 +2,8 @@
 
 ## Start here
 
+- [Product roadmap](ROADMAP.md): implemented behavior, planned work and non-goals.
+
 - [Current product direction](64-resource-advisor-and-integration-boundaries.md): resource comparisons, evidence-backed advice, replaceable integrations and personal-use boundaries.
 
 - [Historical execution plan](62-next-two-weeks.md): input for Linear onboarding; not a second live backlog. Current priorities are in docs/64 until tracker onboarding is verified.

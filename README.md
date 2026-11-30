@@ -12,13 +12,13 @@ for the target adapter boundaries and the gaps in today's placement advice.
 You make the resource choice; FleetHub provides visibility and comparisons. Provider-specific
 terms approval is not a setup or recommendation requirement.
 
-Use Node.js 24.22.3, as specified in `.nvmrc`. Run `npm ci`, then `npm run prepare` to install the local Git hooks (`.npmrc` disables lifecycle scripts, so `npm ci` does not install them), then `npm run dev`. Run `npm test`, `npm run typecheck`, and `npm run build` before shipping changes.
+Use the Node.js version pinned in `.nvmrc`. Run `npm ci`, then `npm run prepare` to install the local Git hooks. `.npmrc` disables lifecycle scripts, so install the hooks explicitly in each new clone. Run `npm run dev` to start the web app. Run `npm test`, `npm run typecheck`, and `npm run build` before shipping changes.
 
 ## Start a local installation
 
 First-time users get a short guided tour when the dashboard opens; reopen it any time from **Guided tour** in the sidebar.
 
-Start with the [documentation guide](docs/README.md) and the current [reuse-first onboarding and UX plan](docs/60-reuse-first-onboarding-and-ux-plan.md). Existing-service connection is the preferred path; local integrations start only when explicitly requested.
+Start with the [documentation guide](docs/README.md), the [product roadmap](docs/ROADMAP.md), and the current [reuse-first onboarding and UX plan](docs/60-reuse-first-onboarding-and-ux-plan.md). Existing-service connection is the preferred path; local integrations start only when explicitly requested.
 
 Follow [self-onboarding](docs/23-self-onboarding.md) for an existing-instance or bundled setup. The generated Compose configuration includes a separate read-only inventory worker. OCI has a read-only collector and remains protected from workload execution. No SSH or infrastructure execution is enabled.
 
@@ -66,7 +66,9 @@ The [operating model](docs/25-safe-orchestration-operating-model.md) defines gui
 
 ## Contributing and next work
 
-The canonical product repository is [easemyhosting-com/fleethub](https://github.com/easemyhosting-com/fleethub). Use a clean checkout of its public main for new work. The original private development history is retained separately, not merged into public contributions. See [repository workflow](docs/63-repository-and-release-workflow.md) and [current direction](docs/64-resource-advisor-and-integration-boundaries.md). Linear is the intended home for planning and work status; the dated [execution plan](docs/62-next-two-weeks.md) is onboarding input until that migration is verified. GitHub retains code and durable user/technical documentation.
+Use a clean checkout from public `main`. Keep PII, private project identifiers, credentials, and SSH key material out of code, docs, fixtures, and Git history. Require `pre-commit` and `commit-msg` on every commit and `pre-push` on every push. Run `npm run check:hygiene`, `npm run typecheck`, `npm test`, and `scripts/check-forbidden.sh` before committing. Run `npm run build` before shipping. See [security guardrails](docs/security-guardrails.md) and the [repository workflow](docs/63-repository-and-release-workflow.md).
+
+Use the [roadmap](docs/ROADMAP.md) for the next delivery item and the [resource advisor boundaries](docs/64-resource-advisor-and-integration-boundaries.md) for product scope. Keep private work notes and verification evidence outside the checkout.
 
 ## Maintenance
 

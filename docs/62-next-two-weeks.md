@@ -262,7 +262,7 @@ as an undifferentiated implementation request.
 
 ```text
 Work on task [N-ID / one subtask] from docs/62-next-two-weeks.md.
-Canonical repo: easemyhosting-com/fleethub; baseline [public main SHA].
+Canonical repo: this public repository; baseline [public main SHA].
 Read AGENTS.md, docs/01 and [specific capability docs].
 Goal: [one observable behavior or evidence artifact].
 Allowed files: [explicit paths]. Dependencies already satisfied: [evidence].
