@@ -184,6 +184,11 @@ class Guardrails(unittest.TestCase):
                 self.assertEqual(commits.scan_history('HEAD~2..HEAD'), 1)
             finally:
                 os.chdir(original)
+    def test_dependabot_sign_off_is_accepted_only_from_dependabot(self):
+        text = 'chore(deps): bump the npm group\n\nSigned-off-by: dependabot[bot] <support@github.com>'
+        self.assertTrue(commits.message(text, commits.DEPENDABOT))
+        self.assertFalse(commits.message(text))
+        self.assertFalse(commits.message(text, commits.EMAIL))
 
     def test_commit_messages(self):
         self.assertTrue(commits.message('fix(auth): reject invalid input'))
