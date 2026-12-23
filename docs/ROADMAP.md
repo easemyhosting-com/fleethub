@@ -49,17 +49,17 @@ See [scope and guardrails](01-scope-and-guardrails.md),
   agent access and revocation over HTTP and MCP, project needs, storage
   comparison, restart, and backup/restore. Record the exact revision and run
   the repository checks with the Node version pinned in `.nvmrc`.
+  Synthetic core and cold-start acceptance passed on `54f9521` (2026-12-24,
+  disposable PostgreSQL 18.7; evidence kept outside the repository).
 - Repository privacy hardening is in review. Local hooks scan every
   unpublished commit; `main` requires the policy and security checks, accepts
   rebase merges only, and checks the identity of each commit that lands.
   Published commits with personal addresses are accepted as history.
 - Close the open items from the external threat model. Operator checks on the
   remaining guard-only mutations and an explicit Google email-conflict error
-  are in review. Still open: unauthenticated callers share one login
-  rate-limit bucket unless `FLEETHUB_TRUSTED_IP_HEADER` is set, so one client
-  can block sign-in for others; add a per-account login limit and warn at
-  startup in non-local mode. Cap YAML documents per file and workloads per
-  GitOps report.
+  are in review. Per-account HMAC(email) login rate limiting and a warning when
+  no trusted IP header is configured in non-local mode are in review, along with
+  YAML document and workload caps for GitOps reports.
 - Complete the resource-advisor boundaries and improve fit explanations using
   measured capacity, billing evidence and explicit unknown states.
 - Finish the documented credential-backend selection and migration workflow

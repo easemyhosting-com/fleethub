@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRepo } from "../src/lib/gitops/parse";
+import { parseRepo, maxDocumentsPerFile, maxWorkloadsPerReport, maxDeclarationsPerReport } from "../src/lib/gitops/parse";
 import { inferLinks, resolveResource, type KnownResource } from "../src/lib/gitops/infer";
 import { isRepo } from "../src/lib/gitops/github";
 
@@ -55,6 +55,28 @@ describe("parseRepo", () => {
   it("is bounded against alias bombs", () => {
     const bomb = ["a: &a [1,1,1,1,1,1,1,1,1]", ...Array.from({ length: 30 }, (_, i) => `b${i}: *a`)].join("\n");
     expect(parseRepo([{ path: "bomb.yaml", content: bomb }]).skipped).toEqual([{ path: "bomb.yaml", reason: "yaml too complex" }]);
+  });
+  it("caps YAML documents per file and workloads per report", () => {
+    const docs = Array.from({ length: maxDocumentsPerFile + 5 }, (_, i) => `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cm-${i}\n`).join("---\n");
+    const parsedDocs = parseRepo([{ path: "many.yaml", content: docs }]);
+    expect(parsedDocs.skipped.some((item) => item.reason === "too many yaml documents")).toBe(true);
+
+    const workloadDoc = (i: number) => `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app-${i}\n`;
+    const workloads = Array.from({ length: 11 }, (_, file) => ({
+      path: `w-${file}.yaml`,
+      content: Array.from({ length: maxDocumentsPerFile }, (_, doc) => workloadDoc(file * maxDocumentsPerFile + doc)).join("---\n"),
+    }));
+    const parsedWorkloads = parseRepo(workloads);
+    expect(parsedWorkloads.workloads).toHaveLength(maxWorkloadsPerReport);
+    expect(parsedWorkloads.skipped.some((item) => item.reason === "workload limit")).toBe(true);
+
+    const declarations = Array.from({ length: maxDeclarationsPerReport + 2 }, (_, i) => ({
+      path: `d-${i}/fleethub.yaml`,
+      content: `uses:\n  - resource: r-${i}\n`,
+    }));
+    const parsedDeclarations = parseRepo(declarations);
+    expect(parsedDeclarations.declarations).toHaveLength(maxDeclarationsPerReport);
+    expect(parsedDeclarations.skipped.some((item) => item.reason === "declaration limit")).toBe(true);
   });
 });
 

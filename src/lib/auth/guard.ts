@@ -42,6 +42,17 @@ function rememberAgentKey(token: string) {
   if (knownAgentIdentities.size >= 500) knownAgentIdentities.delete(knownAgentIdentities.keys().next().value!);
   knownAgentIdentities.set(crypto.createHmac("sha256", identityHashKey).update(token).digest("hex"), now + 5 * 60_000);
 }
+let warnedAnonymousLimiter = false;
+function warnAnonymousLimiterOnce() {
+  if (warnedAnonymousLimiter) return;
+  const isProd = process.env.NODE_ENV === "production" && process.env.FLEETHUB_LOCAL_MODE !== "true";
+  if (!isProd) return;
+  const trustedHeader = process.env.FLEETHUB_TRUSTED_IP_HEADER;
+  if (trustedHeader && ["cf-connecting-ip", "x-real-ip"].includes(trustedHeader)) return;
+  warnedAnonymousLimiter = true;
+  console.warn("FLEETHUB_TRUSTED_IP_HEADER is not configured; unauthenticated rate limits share one anonymous bucket in non-local mode.");
+}
+
 function getClientIdentifier(req: Request): string {
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.startsWith("Bearer ")
@@ -62,6 +73,7 @@ function getClientIdentifier(req: Request): string {
     const ip = req.headers.get(trustedHeader)?.trim();
     if (ip) return `ip:${crypto.createHmac("sha256", identityHashKey).update(ip).digest("hex")}`;
   }
+  warnAnonymousLimiterOnce();
   return "anonymous";
 }
 
@@ -99,6 +111,25 @@ export function checkRateLimit(req: Request, isWrite: boolean, namespace = "api"
 async function checkSharedRateLimit(req: Request, isWrite: boolean, namespace = "api") {
   const key = `${namespace}:${isWrite ? "write" : "read"}:${getClientIdentifier(req)}`;
   return consumeSharedLimit(key, isWrite ? MAX_WRITE_REQUESTS_PER_MIN : MAX_READ_REQUESTS_PER_MIN);
+}
+
+function rateLimitSecret(): string | undefined {
+  const configured = process.env.FLEETHUB_RATE_LIMIT_SECRET || process.env.FLEETHUB_AUTH_SECRET;
+  return configured && Buffer.byteLength(configured, "utf8") >= 32 ? configured : undefined;
+}
+
+export function accountRateLimitKey(email: string): string | null {
+  const secret = rateLimitSecret();
+  if (!secret) return null;
+  return `login:account:${crypto.createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex")}`;
+}
+
+export async function checkAccountAuthRateLimit(email: string): Promise<boolean> {
+  const isProd = process.env.NODE_ENV === "production" && process.env.FLEETHUB_LOCAL_MODE !== "true";
+  if (!isProd) return true; // request-level in-memory limiter already applies outside shared prod mode
+  const key = accountRateLimitKey(email);
+  if (!key) throw new Error("Rate limit secret unavailable");
+  return (await consumeSharedLimit(key, MAX_WRITE_REQUESTS_PER_MIN)).allowed;
 }
 
 export async function checkAuthRateLimit(req: Request, isWrite = true): Promise<boolean> {

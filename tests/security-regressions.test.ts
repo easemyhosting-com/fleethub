@@ -192,6 +192,25 @@ describe("CodeRabbit regression cases", () => {
 });
 
 
+it("rate-limits login attempts per account key (HMAC email) without exposing the address", async () => {
+ const { accountRateLimitKey, checkAccountAuthRateLimit } = await import("../src/lib/auth/guard");
+ vi.stubEnv("NODE_ENV", "production");
+ vi.stubEnv("FLEETHUB_LOCAL_MODE", "false");
+ vi.stubEnv("FLEETHUB_RATE_LIMIT_SECRET", "rate-limit-secret-at-least-32-bytes-long");
+ const a = accountRateLimitKey("User@Example.com");
+ const b = accountRateLimitKey("user@example.com");
+ const c = accountRateLimitKey("other@example.com");
+ expect(a).toBe(b);
+ expect(a).not.toBe(c);
+ expect(a).toMatch(/^login:account:[a-f0-9]{64}$/);
+ expect(a).not.toContain("user");
+ expect(a).not.toContain("example");
+ db.query.mockResolvedValue([{ count: 21 }]);
+ expect(await checkAccountAuthRateLimit("user@example.com")).toBe(false);
+ db.query.mockResolvedValue([{ count: 1 }]);
+ expect(await checkAccountAuthRateLimit("user@example.com")).toBe(true);
+});
+
 it("isolates session rate budgets and authentication attempts from API traffic", async () => {
  const { createSessionToken } = await import("../src/lib/auth/session");
  const { checkAuthRateLimit } = await import("../src/lib/auth/guard");
