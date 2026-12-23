@@ -18,7 +18,7 @@ import {
   isGoogleAuthEnabled,
   type SessionUser,
 } from "@/lib/auth/session";
-import { checkAuthRateLimit, readJsonWithLimit } from "@/lib/auth/guard";
+import { checkAccountAuthRateLimit, checkAuthRateLimit, readJsonWithLimit } from "@/lib/auth/guard";
 import { createServerSession, describeClient, publicUser, resolveSession, revokeSession, SessionLimitReached } from "@/lib/auth/sessions";
 
 export const dynamic = "force-dynamic";
@@ -121,6 +121,14 @@ export async function POST(req: Request) {
   const parsed = requestSchema.safeParse(bodyResult.data);
   if (!parsed.success) return error("Invalid authentication request", 400);
   const body = parsed.data;
+
+  if (body.action === "login" || body.action === "register") {
+    try {
+      if (!await checkAccountAuthRateLimit(body.email)) return error("Too many authentication attempts", 429);
+    } catch {
+      return error("Authentication temporarily unavailable", 503);
+    }
+  }
 
   if (body.action === "logout") {
     const sid = getSessionFromRequest(req)?.sid;

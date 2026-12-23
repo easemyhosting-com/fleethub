@@ -4,6 +4,9 @@ import { z } from "zod";
 export const maxFiles = 200;
 export const maxFileBytes = 200 * 1024;
 export const maxTotalBytes = 2 * 1024 * 1024;
+export const maxDocumentsPerFile = 50;
+export const maxWorkloadsPerReport = 500;
+export const maxDeclarationsPerReport = 50;
 
 export interface GitopsFile { path: string; content: string }
 export interface WorkloadFact { kind: string; name: string; namespace: string | null; hosts: string[]; images: string[]; uses: string[]; file: string }
@@ -45,12 +48,16 @@ export function parseRepo(files: GitopsFile[], expectedProject?: string): Parsed
     if (total > maxTotalBytes) { out.skipped.push({ path: file.path, reason: "total size limit" }); continue; }
     if (!/\.ya?ml$/i.test(file.path)) { out.skipped.push({ path: file.path, reason: "not yaml" }); continue; }
     const isDeclaration = /(^|\/)fleethub\.ya?ml$/i.test(file.path);
+    let docs = 0;
     for (const doc of parseAllDocuments(file.content, { strict: true, uniqueKeys: true })) {
+      docs += 1;
+      if (docs > maxDocumentsPerFile) { out.skipped.push({ path: file.path, reason: "too many yaml documents" }); break; }
       if (doc.errors.length) { out.skipped.push({ path: file.path, reason: "yaml error" }); continue; }
       let value: any;
       try { value = doc.toJS({ maxAliasCount: 20 }); } catch { out.skipped.push({ path: file.path, reason: "yaml too complex" }); continue; }
       if (!value || typeof value !== "object") continue;
       if (isDeclaration) {
+        if (out.declarations.length >= maxDeclarationsPerReport) { out.skipped.push({ path: file.path, reason: "declaration limit" }); continue; }
         const parsed = declarationSchema.safeParse(value);
         if (!parsed.success) { out.skipped.push({ path: file.path, reason: "invalid fleethub.yaml" }); continue; }
         if (expectedProject && parsed.data.project && parsed.data.project !== expectedProject) { out.skipped.push({ path: file.path, reason: "declares a different project" }); continue; }
@@ -58,6 +65,7 @@ export function parseRepo(files: GitopsFile[], expectedProject?: string): Parsed
         continue;
       }
       if (typeof value.kind !== "string" || typeof value.metadata?.name !== "string") continue;
+      if (out.workloads.length >= maxWorkloadsPerReport) { out.skipped.push({ path: file.path, reason: "workload limit" }); continue; }
       const spec = value.spec ?? {};
       const hosts = [
         ...(Array.isArray(spec.rules) ? spec.rules.map((rule: any) => rule?.host) : []),
