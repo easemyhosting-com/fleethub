@@ -1,4 +1,4 @@
-# Production image using the November 10, 2026 Node.js security release.
+# Production image using the November 30, 2026 Node.js security release.
 FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS deps
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
